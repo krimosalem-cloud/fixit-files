@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>if(window===top&&matchMedia("(min-width:700px) and (min-height:600px)").matches)location.replace("desk.html"+location.search+location.hash);
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>if(window===top&&screen.width>=700&&innerWidth>=700&&innerHeight>=600)location.replace("desk.html"+location.search+location.hash);
 /* inside the phone frame, Google sign-in must open in the whole window */
 addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href*="/auth/"]');if(a)a.target="_top"},true)</script>
 <link rel="manifest" href="manifest.json">
@@ -11,7 +12,6 @@ addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a
 <meta name="apple-mobile-web-app-title" content="FixIt">
 <title>FixIt</title>
 <meta name="claude:search" content="FixIt, a recovery companion between the visits to the clinician, on phone and computer. A person chooses a coach, Alex or Ryan, says what hurts or which side is weak, answers safety questions, and gets a program in three steps. Every exercise is on video, explained, counted, and can be watched and corrected through the camera on the device. It remembers each person, follows sessions, tests and goals, changes the next session, reminds, checks blood pressure, pulse and oxygen before each session, reads a clinician's program from a photo or PDF, and makes a report for the doctor.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a4a57">
 <link rel="icon" href="p/icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">

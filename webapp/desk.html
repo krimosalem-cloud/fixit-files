@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>FixIt</title>
-<script>var wide=matchMedia("(min-width:700px) and (min-height:600px)"),go=function(){if(!wide.matches)location.replace("index.html"+location.search+location.hash)};go();wide.addEventListener("change",go)</script>
+<script>var go=function(){if(!(screen.width>=700&&innerWidth>=700&&innerHeight>=600))location.replace("index.html"+location.search+location.hash)};go();addEventListener("resize",go)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a4a57">
 <link rel="icon" href="p/icon.png">
