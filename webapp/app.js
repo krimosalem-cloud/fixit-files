@@ -862,6 +862,46 @@ document.addEventListener("click", async (e) => {
 });
 addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) joinArrive(); });
 setTimeout(joinArrive, 0);
+/* ---- Voice to text: a Speak button under every box where a person types words ---- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  let rec = null, on = null;
+  const wants = (el) => el.matches("textarea:not([readonly]), input:not([type]), input[type=text], input[type=search]") && !el.dataset.mic && !/code/i.test(el.id);
+  const label = (b, t) => { b.innerHTML = `${MIC}<span>${t}</span>`; };
+  const stop = () => { try { rec?.stop(); } catch {} };
+  function listen(el, b, msg) {
+    if (on === b) return stop();
+    try { rec?.abort(); } catch {}
+    const r = new SR(), before = el.value.trim();
+    r.lang = "en-US"; r.interimResults = true; r.continuous = true;
+    r.onresult = (e) => {
+      if (rec !== r) return;
+      if (!el.isConnected) return stop();
+      const said = [...e.results].map((x) => x[0].transcript.trim()).join(" ");
+      el.value = [before, said].filter(Boolean).join(" ").slice(0, el.maxLength > 0 ? el.maxLength : 4000);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    r.onerror = (e) => { if (e.error !== "aborted") msg.textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is not allowed. Allow it, or use the microphone on your keyboard." : e.error === "no-speech" ? "I heard nothing. Try again." : "Speaking did not work. Use the microphone on your keyboard."; };
+    r.onend = () => { label(b, "Speak"); b.removeAttribute("aria-pressed"); if (rec === r) { rec = null; on = null; } if (el.isConnected && el.value.trim() !== before) el.dispatchEvent(new Event("change", { bubbles: true })); };
+    msg.textContent = "";
+    try { r.start(); } catch { msg.textContent = "Speaking did not work. Use the microphone on your keyboard."; return; }
+    rec = r; on = b; label(b, "Stop"); b.setAttribute("aria-pressed", "true");
+  }
+  const add = () => document.querySelectorAll("textarea, input").forEach((el) => {
+    if (!wants(el)) return;
+    el.dataset.mic = "1";
+    const box = document.createElement("div"), b = document.createElement("button"), msg = document.createElement("p");
+    box.className = "mic"; b.type = "button"; b.className = "plain"; msg.className = "note"; msg.setAttribute("role", "status");
+    label(b, "Speak");
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); listen(el, b, msg); });
+    box.append(b, msg);
+    (el.closest("label") || el).after(box);
+  });
+  new MutationObserver(() => { add(); if (on && !on.isConnected) stop(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("close", stop, true);
+  add();
+}
 
 /* ---- Sheets ---- */
 const CAMOK = !!navigator.mediaDevices?.getUserMedia;
