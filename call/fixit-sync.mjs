@@ -15,12 +15,14 @@ export function createSync(file, key) {
     CREATE TABLE IF NOT EXISTS docs(owner TEXT, id TEXT, saved INTEGER, payload BLOB, PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY, owner TEXT, role TEXT, person TEXT, expires INTEGER);
     CREATE TABLE IF NOT EXISTS shares(owner TEXT, helper TEXT, role TEXT, person TEXT, at INTEGER, until INTEGER, seen INTEGER, PRIMARY KEY(owner,helper));
+    CREATE TABLE IF NOT EXISTS programs(owner TEXT, helper TEXT, at INTEGER, state TEXT, payload BLOB, PRIMARY KEY(owner,helper));
     CREATE TABLE IF NOT EXISTS tries(uid TEXT, at INTEGER);`);
+  try { db.exec("ALTER TABLE shares ADD COLUMN ok INTEGER DEFAULT 0"); } catch {} // 0: asked, the owner has not said yes
   const mac = (s) => createHmac("sha256", key).update("fx:" + s).digest();
   const seal = (text, who) => { const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", mac("data:" + who), iv); const b = Buffer.concat([c.update(text, "utf8"), c.final()]); return Buffer.concat([iv, c.getAuthTag(), b]); };
   const open = (blob, who) => { const b = Buffer.from(blob), d = createDecipheriv("aes-256-gcm", mac("data:" + who), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"); };
   const nameOf = (uid) => { const r = db.prepare("SELECT name FROM users WHERE uid=?").get(uid); return r ? open(r.name, uid) : ""; };
-  const DAYS = 90, live = (o, h) => db.prepare("SELECT * FROM shares WHERE owner=? AND helper=? AND (until=0 OR until>?)").get(o, h, Date.now());
+  const DAYS = 90, live = (o, h) => db.prepare("SELECT * FROM shares WHERE owner=? AND helper=? AND ok=1 AND (until=0 OR until>?)").get(o, h, Date.now());
   const docs = (owner) => db.prepare("SELECT id,saved,payload FROM docs WHERE owner=?").all(owner).map((r) => ({ id: r.id, saved: r.saved, json: open(r.payload, owner + "/" + r.id) }));
 
   return async function handle(req, session, origin) {
@@ -47,6 +49,7 @@ export function createSync(file, key) {
       db.prepare("DELETE FROM docs WHERE owner=?").run(uid);
       db.prepare("DELETE FROM codes WHERE owner=?").run(uid);
       db.prepare("DELETE FROM shares WHERE owner=? OR helper=?").run(uid, uid);
+      db.prepare("DELETE FROM programs WHERE owner=? OR helper=?").run(uid, uid);
       db.prepare("DELETE FROM users WHERE uid=?").run(uid);
       return reply(204);
     }
@@ -77,27 +80,53 @@ export function createSync(file, key) {
       const inv = db.prepare("SELECT * FROM codes WHERE code=? AND expires>?").get(sha(code), Date.now());
       if (!inv || inv.owner === uid) return reply(404);
       db.prepare("DELETE FROM codes WHERE code=?").run(sha(code));
-      db.prepare("INSERT OR REPLACE INTO shares VALUES(?,?,?,?,?,?,0)").run(inv.owner, uid, inv.role, inv.person, Date.now(), inv.role === "clinician" ? Date.now() + DAYS * 864e5 : 0);
+      db.prepare("INSERT OR REPLACE INTO shares VALUES(?,?,?,?,?,?,0,0)").run(inv.owner, uid, inv.role, inv.person, Date.now(), inv.role === "clinician" ? Date.now() + DAYS * 864e5 : 0);
       return reply(200, { name: nameOf(inv.owner) });
     }
     if (path === "helpers" && m === "GET") {
-      const now = Date.now(), row = (r) => ({ id: r.id, name: nameOf(r.id), role: r.role, person: r.person, until: r.until, seen: r.seen });
+      const now = Date.now(), row = (r) => ({ id: r.id, name: nameOf(r.id), role: r.role, person: r.person, until: r.until, seen: r.seen, ok: !!r.ok });
       return reply(200, {
-        helpers: db.prepare("SELECT helper AS id,role,person,until,seen FROM shares WHERE owner=? AND (until=0 OR until>?)").all(uid, now).map(row),
-        helping: db.prepare("SELECT owner AS id,role,person,until,seen FROM shares WHERE helper=? AND (until=0 OR until>?)").all(uid, now).map(row),
+        helpers: db.prepare("SELECT helper AS id,role,person,until,seen,ok FROM shares WHERE owner=? AND (until=0 OR until>?)").all(uid, now).map(row),
+        helping: db.prepare("SELECT owner AS id,role,person,until,seen,ok FROM shares WHERE helper=? AND (until=0 OR until>?)").all(uid, now).map(row),
       });
     }
     x = /^(helpers|helping)\/([a-f0-9]{64})$/.exec(path);
+    if (x && x[1] === "helpers" && m === "POST") { // the owner says yes; only then can anything be read
+      const r = db.prepare("UPDATE shares SET ok=1, until=CASE WHEN role='clinician' THEN ? ELSE 0 END WHERE owner=? AND helper=? AND ok=0").run(Date.now() + DAYS * 864e5, uid, x[2]);
+      return reply(r.changes ? 204 : 404);
+    }
     if (x && m === "DELETE") {
       const [o, h] = x[1] === "helpers" ? [uid, x[2]] : [x[2], uid];
       db.prepare("DELETE FROM shares WHERE owner=? AND helper=?").run(o, h);
+      db.prepare("DELETE FROM programs WHERE owner=? AND helper=?").run(o, h);
       return reply(204);
     }
     if (x && x[1] === "helping" && m === "GET") {
       const share = live(x[2], uid);
       if (!share) return reply(404);
       db.prepare("UPDATE shares SET seen=? WHERE owner=? AND helper=?").run(Date.now(), x[2], uid);
-      return reply(200, { role: share.role, until: share.until, docs: docs(x[2]).filter((d) => !share.person || d.id === share.person) });
+      const sent = db.prepare("SELECT at,state FROM programs WHERE owner=? AND helper=?").get(x[2], uid);
+      return reply(200, { role: share.role, until: share.until, program: sent || null, docs: docs(x[2]).filter((d) => !share.person || d.id === share.person) });
+    }
+    // A clinician's program waits here until the patient says yes or no.
+    x = /^helping\/([a-f0-9]{64})\/program$/.exec(path);
+    if (x && m === "POST") {
+      const share = live(x[1], uid);
+      if (!share || share.role !== "clinician") return reply(404);
+      const b = await body(), json = b ? JSON.stringify(b) : "";
+      if (!b || !Array.isArray(b.items) || !b.items.length || json.length > 20000) return reply(400);
+      db.prepare("INSERT OR REPLACE INTO programs VALUES(?,?,?,'waiting',?)").run(x[1], uid, Date.now(), seal(json, x[1] + "/program"));
+      return reply(204);
+    }
+    if (path === "programs" && m === "GET") {
+      const rows = db.prepare("SELECT helper,at,payload FROM programs WHERE owner=? AND state='waiting'").all(uid);
+      return reply(200, { programs: rows.map((r) => ({ r, s: live(uid, r.helper) })).filter((o) => o.s && o.s.role === "clinician").map(({ r, s }) => ({ from: r.helper, name: nameOf(r.helper), person: s.person, at: r.at, json: open(r.payload, uid + "/program") })) });
+    }
+    x = /^programs\/([a-f0-9]{64})$/.exec(path);
+    if (x && m === "POST") {
+      const b = await body();
+      const r = db.prepare("UPDATE programs SET state=?, payload=NULL WHERE owner=? AND helper=? AND state='waiting'").run(b?.use === true ? "accepted" : "declined", uid, x[1]);
+      return reply(r.changes ? 204 : 404);
     }
     return reply(404);
   };

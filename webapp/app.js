@@ -18,7 +18,7 @@ const api = (path, method = "GET", body) => fetch("/api/fx/" + path, { method, c
 const save = () => { mem.saved = Date.now(); if (server) try { mem.report = report(); } catch {} local(); clearTimeout(later); later = setTimeout(push, 1200); };
 async function push() { if (!cloud) return; for (const [id, p] of Object.entries(all.people)) if (p.saved > (cloud.at[id] || 0)) { cloud.at[id] = p.saved; try { await cloud.box.doc(id).set({ json: JSON.stringify(p), saved: p.saved }); } catch { cloud.at[id] = 0; } } }
 async function own() { // the own server keeps a copy for each signed-in person; this device keeps working without it
-  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (location.hash === "#settings" || location.hash === "#clinician") draw(); if (!me.signedIn) return;
+  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (["#settings", "#clinician", "#patients"].includes(location.hash) || ROLE === "clinician") draw(); if (!me.signedIn) return;
   if (all.owner && all.owner !== me.id) { server.other = true; return; }
   const list = (await api("data")).docs;
   if (!all.owner) for (const d of list) { const here = all.people[d.id]; if (here?.mode && JSON.stringify(here) !== d.json) { const k = "p" + Date.now().toString(36) + d.id.slice(-4); all.people[k] = { ...here, saved: Date.now() }; delete all.people[d.id]; if (all.cur === d.id) { all.cur = k; mem = all.people[k]; } } } // two different people under one number: keep both
@@ -29,6 +29,7 @@ async function own() { // the own server keeps a copy for each signed-in person;
   if (news && !P && !Q && !sheet.open) { const cur = all.people[all.cur]; if (!cur || !cur.mode) { const o = Object.entries(all.people).filter(([, p]) => p.mode).sort((a, b) => b[1].saved - a[1].saved)[0]; if (o) all.cur = o[0]; } pick(all.cur); draw(); }
   if (mem.mode && !mem.report) save(); // the summary that a clinician reads
   local(); await push();
+  askShare().catch(() => {});
 }
 addEventListener("online", () => { if (server) own().catch(() => {}); });
 document.addEventListener("visibilitychange", () => { if (server && document.visibilityState === "visible" && !P && !Q && !sheet.open) own().catch(() => {}); });
@@ -106,14 +107,15 @@ const warn = () => (mem.mode === "own" && mem.from?.care?.length ? `<div class="
 const camHelp = () => `<figure class="camhelp"><svg viewBox="0 0 340 180" role="img" aria-label="The phone stands upright on a table at waist height. You stand three big steps away, facing it, with head and feet in the picture."><path d="M8 164H332" class="f"/><path d="M14 98H74M22 98V164M66 98V164" class="f"/><rect x="50" y="60" width="17" height="36" rx="4" class="ph"/><path d="M67 70L258 12M67 70L258 164" class="ray"/><circle cx="270" cy="36" r="15"/><path d="M270 51V108M270 66L248 92M270 66L292 92M270 108L256 164M270 108L284 164"/><path d="M66 176H262M74 171l-8 5 8 5M254 171l8 5-8 5" class="dim"/><text x="164" y="156">3 big steps (2 m, 7 ft)</text><text x="8" y="44">phone upright,</text><text x="8" y="58">waist high</text></svg><figcaption><b>Face the camera.</b> Head and feet in the picture. Light in front of you, not behind. Lean the phone on something steady.</figcaption></figure>`;
 const pages = {
   settings() {
-    return `<header class="head"><h1>Settings</h1></header><div class="wrap"><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
+    const share = server?.signedIn && ROLE !== "clinician" && !server.other; if (share) setTimeout(() => shareBox().catch(() => {}), 0);
+    return `<header class="head"><h1>Settings</h1></header><div class="wrap">${ROLE === "clinician" ? "" : `<section class="sec" data-flat><h2>Sharing and approval</h2>${share ? '<p class="note">Nobody sees your data unless you allow it here.</p><div id="a-plans"></div><div id="a-list"><p class="note">Loading…</p></div><div class="row"><button class="plain" id="a-clin">Invite my clinician</button><button class="plain" id="a-invite">Invite a helper</button></div><p id="a-msg" class="note" role="status"></p>' : `<p class="note">Sign in to invite a clinician or a helper. Nobody sees your data unless you allow it.</p>${server ? '<div class="row"><button class="plain" id="acct">Sign in</button></div>' : ""}`}</section>`}<section class="sec" data-flat><h2>I use FixIt as</h2>${pick2("role", ROLE || "patient", [["patient", "Patient"], ["clinician", "Clinician"]])}</section><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
       ${CAMOK ? `<section class="sec" data-flat><h2>Camera</h2><p class="note">${COACH[mem.coach]} watches you train and counts. The picture stays on this device.</p>${pick2("eyes", mem.cam ? 1 : 0, [[1, "On"], [0, "Off"]])}<h3>Where to put the camera</h3>${camHelp()}</section>` : ""}
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
       <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${server ? row(server.signedIn ? 'data-vc="start"' : 'id="acct"', "Video call", server.signedIn ? "With your clinician or helper, when you need it" : "Sign in first to start a call") : ""}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}${row('data-clin=""', "I am a clinician", "Make a program and send it to your patient")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
   },
   today() {
-    if (!met()) return `${bar()}<section class="hero"><div class="pic"><img src="${pic("bridge")}" alt=""><video data-film="bridge" muted playsinline aria-hidden="true"></video></div><div class="in"><h1>${mem.draft ? `Welcome back${mem.name ? `, ${esc(mem.name)}` : ""}` : "First, I want to know you"}</h1><p>${mem.draft ? "We were still talking. Let us go on where we stopped." : "We talk for about five minutes: what happened, what is hard, what you want to do again. Then I make a program that is only for you, and I stay with you every day."}</p><div class="row"><button class="go" id="start">${mem.draft ? "Go on with our talk" : "Let us talk"}</button><button class="plain" id="own">I have a program from my clinician</button></div></div></section>
+    if (!met()) return `${bar()}<section class="hero"><div class="pic"><img src="${pic("bridge")}" alt=""><video data-film="bridge" muted playsinline aria-hidden="true"></video></div><div class="in"><h1>${mem.draft ? `Welcome back${mem.name ? `, ${esc(mem.name)}` : ""}` : "First, I want to know you"}</h1><p>${mem.draft ? "We were still talking. Let us go on where we stopped." : "We talk for about five minutes: what happened, what is hard, what you want to do again. Then I make a program that is only for you, and I stay with you every day."}</p><div class="row"><button class="go" id="start">${mem.draft ? "Go on with our talk" : "Let us talk"}</button><button class="plain" id="own">I have a program from my clinician</button><button class="plain" data-role="clinician">I am a clinician</button></div></div></section>
       <div class="wrap"><section class="sec"><h2>Before anything else</h2><p>FixIt helps you to train well, every day. It is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall. When your clinician gives you a program, FixIt follows that program exactly.</p>${EMERGENCY}</section></div>`;
     const L = plan(), done = last() && day(last().at) === today(), w = L.find((l) => EX[l.id]) || L[0], ready = mem.mode === "starter" && mem.step < 3 && greens() >= 5, st = streak(), W = did(today() - 6.5 * DAY);
     if (!L.length) return `${bar()}<div class="wrap"><section class="sec"><h1>Your list is empty</h1><p>Put in the program that your clinician gave you.</p><div class="row"><button class="go" id="paper">Put in my program</button></div></section></div>`;
@@ -205,11 +207,12 @@ function fold(root, page, first) {
   }
 }
 let at = "today";
+let ROLE = "", PT = null; try { ROLE = localStorage.getItem("fixit-role") || ""; } catch {}
 function draw(up) {
-  const h = location.hash.slice(1); at = typeof pages[h] === "function" ? h : "today"; const f = document.activeElement?.id;
+  const h = location.hash.slice(1); at = typeof pages[h] === "function" ? h : "today"; if (ROLE === "clinician" && ["today", "plan", "progress"].includes(at) && pages.patients) at = "patients"; const f = document.activeElement?.id;
   page.innerHTML = pages[at]();
   fold(page, at, at === "learn" ? 0 : at === "plan" && mem.mode === "starter" ? mem.step - 1 : at === "plan" ? 0 : undefined);
-  for (const a of $("nav").querySelectorAll("a")) a.dataset.p === at ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  for (const a of $("nav").querySelectorAll("a")) a.dataset.p === (at === "patient" ? "patients" : at) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   for (const v of page.querySelectorAll("[data-film]")) { v.onplaying = () => v.classList.add("on"); film(v, v.dataset.film); }
   if (up) scrollTo(0, 0); else if (f) $(f)?.focus({ preventScroll: true });
 }
@@ -602,12 +605,12 @@ function rxShow(kind, i) { // look at a ready plan before using it
   const items = kind === "mine" ? rxClean({ items: p.items }).items : p[1].split(" ").filter((id) => EX[id]).map(rxItem);
   rxSheet(`<h2>${esc(kind === "mine" ? p.name : p[0])}</h2><ul>${items.map((x) => `<li>${esc(EX[x.id].n)}: ${amount(line(x))}</li>`).join("")}</ul>${RX.items.length ? '<p class="note">It replaces the program you are making now.</p>' : ""}<div class="row"><button class="go" data-rx="load" data-kind="${kind}" data-i="${i}">Use and change it</button>${kind === "mine" ? `<button class="plain" data-rx="drop" data-i="${i}">Delete this plan</button>` : ""}</div>`);
 }
-pages.clinician = () => `<header class="head"><h1>For clinicians</h1><p>Pick a ready plan, change it, send it to your patient.</p></header><div class="wrap">
+pages.clinician = () => `<header class="head"><h1>${PT ? `Plan for ${esc(PT.name)}` : "Plans"}</h1><p>Pick a ready plan, change it, send it to your patient.</p></header><div class="wrap">
   ${server ? `<div class="row">${server.signedIn ? '<button class="plain" data-vc="start">Video call with a patient</button>' : '<button class="plain" id="acct">Sign in for video calls</button>'}</div>` : ""}
   <section class="sec" data-flat><h2>1. Start from a ready plan</h2><p class="note">Starting points only. Check each exercise and dose for your patient.</p>${RXMINE.length ? `<h3>My plans</h3><div>${RXMINE.map((p, i) => rxRow("mine", i, p.name, p.items.length)).join("")}</div><h3>Ready plans</h3>` : ""}<div>${RXPLANS.map((p, i) => rxRow("ready", i, p[0], p[1].split(" ").length)).join("")}</div></section>
   <section class="sec" data-flat id="rx-prog"><h2>2. Change it</h2><p class="note">${RX.items.length ? "Touch an exercise to change sets, repetitions, side or note, or to take it away." : "No exercise yet. Pick a ready plan, or add your own."}</p><div>${RX.items.map((it, i) => `<button class="item" data-rx="edit" data-i="${i}"><img loading="lazy" src="${pic(it.id)}" alt=""><span><b>${esc(EX[it.id].n)}</b><small>${amount(line(it))}${it.note ? `<br>${esc(it.note)}` : ""}</small></span><i aria-hidden="true">›</i></button>`).join("")}</div>
   <div class="row"><button class="go" data-rx="pick">Add exercises</button>${RX.items.length ? '<button class="plain" data-rx="keep">Save as my plan</button>' : ""}</div><label class="field">Your name, as the patient knows you<input data-rxf="by" maxlength="60" value="${esc(RX.by)}"></label><label class="field">Warnings, one per line<textarea data-rxf="care" rows="4" maxlength="900">${esc(RX.care)}</textarea></label></section>
-  <section class="sec" data-flat><h2>3. Send it</h2><p class="note">The link holds only the program. Do not write the patient’s name or health details in it.</p><div class="row"><button class="go" data-rx="send" ${RX.items.length ? "" : "disabled"}>Send to my patient</button><button class="plain" data-rx="new">Clear</button></div><p class="note" id="rx-msg" role="status"></p><label class="field" id="rx-box" hidden>The link<textarea id="rx-url" rows="3" readonly></textarea></label></section></div>`;
+  <section class="sec" data-flat><h2>3. Send it</h2>${PT ? `<p class="note">It arrives in the patient’s FixIt. Nothing changes until they accept it.</p><div class="row"><button class="go" data-rx="push" ${RX.items.length ? "" : "disabled"}>Send to ${esc(PT.name)}</button></div><p class="note" id="rx-pushed" role="status"></p><h3>Or send a link</h3>` : ""}<p class="note">The link holds only the program. Do not write the patient’s name or health details in it.</p><div class="row"><button class="go" data-rx="send" ${RX.items.length ? "" : "disabled"}>Send to my patient</button><button class="plain" data-rx="new">Clear</button></div><p class="note" id="rx-msg" role="status"></p><label class="field" id="rx-box" hidden>The link<textarea id="rx-url" rows="3" readonly></textarea></label></section></div>`;
 const rxSheet = (html) => open(`<div class="bd" style="padding-top:1.6rem">${shut}${html}</div>`);
 const rxPick = () => rxSheet(`<h2>Add exercises</h2><p class="note">Touch to add or take away.</p>${GROUP.map(([n, g]) => `<h3>${n}</h3><div class="grid">${g.filter((id) => EX[id]).map((id) => `<button data-rx="tog" data-id="${id}" aria-pressed="${RX.items.some((x) => x.id === id)}"><img loading="lazy" src="${pic(id)}" alt="">${EX[id].n}</button>`).join("")}</div>`).join("")}<div class="row"><button class="go" data-rx="done">Done</button></div>`);
 function rxEdit(i) {
@@ -626,6 +629,10 @@ function rxArrive() {
   const s = location.hash.slice(4); history.replaceState(null, "", location.pathname + location.search + "#today");
   try { rxIn = rxRead(s); if (!rxIn.items.length) throw 0; } catch { rxIn = null; draw(true); return rxSheet("<h2>This link does not work</h2><p>Ask your clinician to send it again.</p>"); }
   draw(true);
+  rxOffer(rxIn, null);
+}
+function rxOffer(o, from) { // from: the clinician who sent it inside the app
+  rxIn = o; rxFrom = from;
   rxSheet(`<h2>A program ${rxIn.by ? `from ${esc(rxIn.by)}` : "for you"}</h2><p><b>Accept it only if your clinician sent it to you.</b></p><ul>${rxIn.items.map((x) => `<li>${esc(EX[x.id].n)}: ${amount(line(x))}${x.note ? `. ${esc(x.note)}` : ""}</li>`).join("")}</ul>${rxIn.care.length ? `<div class="box red"><h3>Warnings</h3><ul>${rxIn.care.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}<p class="note">It is for ${esc(mem.name || "you")}.${mem.own.length ? " It replaces the clinician program you have now." : ""}</p><div class="row"><button class="go" data-rx="use">Use this program</button><button class="plain" data-rx="no">No</button></div>`);
 }
 document.addEventListener("click", (ev) => {
@@ -646,9 +653,10 @@ document.addEventListener("click", (ev) => {
   else if (k === "save") { const it = RX.items[i], v = (n) => ($("rx-" + n) ? $("rx-" + n).value : it[n]); RX.items[i] = rxClean({ items: [{ ...it, r: v("r"), s: v("s"), h: v("h"), t: v("t"), only: v("only"), note: v("note") }] }).items[0] || it; rxKeep(); sheet.close(); draw(); }
   else if (k === "del") { RX.items.splice(i, 1); rxKeep(); sheet.close(); draw(); }
   else if (k === "send") rxSend();
+  else if (k === "push" && PT) api(`helping/${PT.id}/program`, "POST", rxClean({ care: RX.care.split("\n"), items: RX.items })).then(() => { $("rx-pushed").textContent = "Sent. Waiting for the patient to accept."; }, () => { $("rx-pushed").textContent = "Not sent. The patient may have stopped sharing."; });
   else if (k === "new") { if (b.dataset.sure) { RX = { by: RX.by, care: "", items: [] }; rxKeep(); draw(); } else { b.dataset.sure = 1; b.textContent = "Touch again to clear"; } }
-  else if (k === "no") { rxIn = null; sheet.close(); }
-  else if (k === "use" && rxIn) { mem.own = rxIn.items; mem.from = { n: rxIn.by, at: Date.now(), care: rxIn.care }; mem.mode = "own"; mem.rest = 0; rxIn = null; save(); sheet.close(); location.hash = "plan"; draw(true); }
+  else if (k === "no") { rxIn = null; sheet.close(); if (rxFrom) api("programs/" + rxFrom, "POST", { use: false }).catch(() => {}); rxFrom = null; }
+  else if (k === "use" && rxIn) { mem.own = rxIn.items; mem.from = { n: rxIn.by, at: Date.now(), care: rxIn.care }; mem.mode = "own"; mem.rest = 0; rxIn = null; save(); if (rxFrom) api("programs/" + rxFrom, "POST", { use: true }).catch(() => {}); rxFrom = null; sheet.close(); location.hash = "plan"; draw(true); }
 });
 document.addEventListener("input", (e) => { const k = e.target.dataset?.rxf; if (k) { RX[k] = e.target.value; rxKeep(); } });
 addEventListener("hashchange", rxArrive);
@@ -724,6 +732,60 @@ document.addEventListener("click", (ev) => {
 addEventListener("hashchange", vcArrive);
 addEventListener("pagehide", vcStop);
 setTimeout(vcArrive, 0);
+/* One app, two ways in: patient or clinician. A clinician sees only patients who said yes. */
+const cl = { list: [], msg: "" };
+function setRole(r) {
+  ROLE = r; PT = null; try { localStorage.setItem("fixit-role", r); } catch {}
+  document.body.classList.toggle("clin", r === "clinician");
+}
+const signIn = () => `<div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></div>`;
+const roleSheet = () => rxSheet('<h2>How do you use FixIt?</h2><p class="note">You can change this in Settings.</p><div class="row"><button class="go" data-role="patient">I am a patient</button><button class="plain" data-role="clinician">I am a clinician</button></div>');
+pages.patients = () => {
+  if (!server) return '<header class="head"><h1>My patients</h1></header><div class="wrap"><p class="note">This needs the FixIt server and the internet.</p></div>';
+  if (!server.signedIn) return `<header class="head"><h1>My patients</h1><p>Sign in to see the patients who allowed you.</p></header><div class="wrap">${signIn()}</div>`;
+  setTimeout(clList, 0);
+  return `<header class="head"><h1>My patients</h1><p>${esc(server.email)}</p></header><div class="wrap"><section class="sec" data-flat><div id="cl-list"><p class="note">Loading…</p></div></section>
+  <section class="sec" data-flat><h2>Add a patient</h2><p class="note">The patient opens FixIt, Settings, Invite my clinician, and gives you the code. Then the patient must allow you.</p><label class="field">Code<input id="cl-code" autocomplete="off" maxlength="12" autocapitalize="characters"></label><div class="row"><button class="go" data-cl="add">Add</button></div><p class="note" id="cl-msg" role="status">${esc(cl.msg)}</p></section></div>`;
+};
+async function clList() {
+  try {
+    cl.list = (await api("helpers")).helping.filter((h) => h.role === "clinician");
+    if ($("cl-list")) $("cl-list").innerHTML = cl.list.length ? cl.list.map((h) => `<button class="item" data-cl="${h.ok ? "open" : "drop"}" data-id="${h.id}"><span><b>${esc(h.name)}</b><small>${h.ok ? `Shared until ${date(h.until)}` : "Waiting for the patient to allow you. Touch to cancel."}</small></span><i aria-hidden="true">›</i></button>`).join("") : '<p class="note">No patient yet.</p>';
+  } catch { if ($("cl-list")) $("cl-list").innerHTML = '<p class="note">Could not load. Check the internet.</p>'; }
+}
+const nice = (k) => EX[k]?.n || k.replace(/-/g, " ");
+function clReport(p) {
+  const L = (p.log || []).slice(-30).reverse(), week = (p.log || []).filter((l) => l.at > Date.now() - 7 * DAY);
+  return `<p><b>${esc(p.name || "Patient")}</b>: trained on ${new Set(week.map((l) => day(l.at))).size} of the last 7 days.</p>${(p.report || []).map((t) => `<p>${esc(t)}</p>`).join("")}
+  <h3>Sessions, newest first</h3>${L.length ? `<ul>${L.map((l) => `<li><b>${date(l.at)}</b>${l.min ? `, ${Math.round(l.min)} min` : ""}${l.before != null && l.after != null ? `, pain ${esc(l.before)} → ${esc(l.after)}` : ""}${l.fell ? ", <b>lost balance</b>" : ""}<br><small>${esc(Object.entries(l.did || {}).map(([k, n]) => `${nice(k)} ${n}`).join(", "))}</small></li>`).join("")}</ul>` : '<p class="note">No session yet.</p>'}<p class="note">Entered by the patient in FixIt. Not checked. FixIt is not a medical device.</p>`;
+}
+pages.patient = () => {
+  if (!PT) return pages.patients();
+  setTimeout(clOpen, 0);
+  const [, nm = PT.name, mail = ""] = /^(.*) \((.*)\)$/.exec(PT.name) || [];
+  return `<header class="head"><h1>${esc(nm)}</h1><p>${esc(mail)}</p></header><div class="wrap"><div class="row"><button class="go" data-cl="plan">Send a plan</button><button class="plain" data-vc="start">Video call</button></div><p class="note" id="cl-plan"></p><section class="sec" data-flat><h2>Progress</h2><div id="cl-rep"><p class="note">Loading…</p></div></section><div class="row"><button class="plain" data-cl="back">All patients</button><button class="plain" data-cl="stop">Remove this patient</button></div></div>`;
+};
+async function clOpen() {
+  const id = PT?.id; if (!id) return;
+  try {
+    const r = await api("helping/" + id); if (PT?.id !== id || !$("cl-rep")) return;
+    $("cl-rep").innerHTML = r.docs.map((d) => { try { const p = JSON.parse(d.json); return p.gone ? "" : clReport(p); } catch { return ""; } }).join("") || '<p class="note">Nothing yet. It comes when the patient next opens FixIt.</p>';
+    if (r.program) $("cl-plan").textContent = `Plan sent ${date(r.program.at)}: ${{ waiting: "waiting for the patient to accept", accepted: "accepted", declined: "declined" }[r.program.state]}.`;
+  } catch { if ($("cl-rep")) $("cl-rep").innerHTML = '<p class="note">This patient is not shared with you now.</p>'; }
+}
+document.addEventListener("click", async (ev) => {
+  const r = ev.target.closest("[data-role]");
+  if (r) { setRole(r.dataset.role); sheet.close(); location.hash = ROLE === "clinician" ? "patients" : "today"; draw(true); return; }
+  const b = ev.target.closest("[data-cl]"); if (!b) return; const k = b.dataset.cl, id = b.dataset.id;
+  try {
+    if (k === "add") { cl.msg = ""; try { await api("accept", "POST", { code: $("cl-code").value }); cl.msg = "Sent. The patient must now allow you."; } catch (e) { cl.msg = e.status === 429 ? "Too many tries. Wait one hour." : "That code did not work. Ask for a new one."; } draw(); }
+    else if (k === "open") { PT = cl.list.find((h) => h.id === id); if (location.hash === "#patient") draw(true); else location.hash = "patient"; }
+    else if (k === "plan") location.hash = "clinician";
+    else if (k === "back") { PT = null; location.hash = "patients"; }
+    else if (k === "stop" || k === "drop") { if (!b.dataset.sure) { b.dataset.sure = 1; (b.querySelector("small") || b).textContent = "Touch again to remove"; return; } await api("helping/" + (id || PT.id), "DELETE"); PT = null; cl.msg = ""; if (location.hash === "#patients") draw(); else location.hash = "patients"; }
+  } catch { cl.msg = "That did not work. Check the internet and try again."; draw(); }
+});
+setTimeout(() => { setRole(ROLE); draw(); }, 0);
 
 /* ---- Sheets ---- */
 const CAMOK = !!navigator.mediaDevices?.getUserMedia;
@@ -777,10 +839,35 @@ function search(v = lastFind) { open(`<div class="bd" style="padding-top:1.6rem"
 function account() {
   if (!server.signedIn) return `<h2>My account</h2><p>Sign in to keep a copy on the FixIt server. You then find it on your other devices, and you can let a helper look.</p><div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></div>`;
   if (server.other) return `<h2>My account</h2><p>You are signed in as ${esc(server.email)}, but this device holds the data of another account. Nothing was sent.</p><div class="row"><button class="plain" id="a-switch">Use my account, and remove the other data from this device</button></div><p id="a-msg" class="note" role="status"></p>`;
-  setTimeout(helpers, 0);
-  return `<h2>My account</h2><p>Signed in as ${esc(server.email)}. A copy is kept on the FixIt server.</p><h3>Who may look</h3><div id="a-list"></div><div class="row"><button class="plain" id="a-clin">Invite my clinician</button><button class="plain" id="a-invite">Invite a helper</button></div><div class="row"><a class="plain" href="helper.html">I help someone, or I am a clinician</a></div><p id="a-msg" class="note" role="status"></p><div class="row"><button class="plain" id="a-out">Sign out</button><button class="plain" id="a-erase">Delete the server copy</button></div>`;
+  return `<h2>My account</h2><p>Signed in as ${esc(server.email)}. A copy is kept on the FixIt server.</p><p class="note">Who may see your data, and your approvals, are in Settings.</p><div class="row"><a class="plain" href="helper.html">I help someone in my family</a></div><p id="a-msg" class="note" role="status"></p><div class="row"><button class="plain" id="a-out">Sign out</button><button class="plain" id="a-erase">Delete the server copy</button></div>`;
 }
-async function helpers() { try { const h = (await api("helpers")).helpers; if ($("a-list")) $("a-list").innerHTML = h.length ? h.map((x) => `<p><b>${esc(x.name)}</b><br>${x.role === "clinician" ? `Clinician: sees ${esc(all.people[x.person]?.name || "Me")} only, until ${date(x.until)}` : "Helper: sees everyone"}. ${x.seen ? `Last looked ${date(x.seen)}.` : "Has not looked yet."}<br><button class="plain" data-unhelp="${x.id}">Stop sharing</button></p>`).join("") : "<p>Nobody.</p>"; } catch {} }
+const shareAsks = (x) => (x.role === "clinician" ? `the data of ${esc(all.people[x.person]?.name || "Me")}, as your clinician, for 90 days` : "the data of everyone on your account, as your helper");
+const seenAsk = new Set();
+let rxFrom = null;
+async function askShare() { // somebody typed your code: you decide, with their name in front of you
+  if (P || Q || sheet.open) return;
+  const x = (await api("helpers")).helpers.find((h) => !h.ok && !seenAsk.has(h.id)); if (sheet.open) return;
+  if (!x) return askPlan();
+  seenAsk.add(x.id);
+  open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>Do you allow this?</h2><p><b>${esc(x.name)}</b> asks to see ${shareAsks(x)}: the plan, sessions, pain, tests, vital signs, falls, goals and answers.</p><p class="note">Say yes only if you know this person. You can stop at any time.</p><div class="row"><button class="go" data-okhelp="${x.id}">Allow</button><button class="plain" data-unhelp="${x.id}">No</button></div></div>`);
+}
+async function askPlan() { // a plan from a clinician changes nothing until you accept it
+  if (ROLE === "clinician") return;
+  const g = (await api("programs")).programs.find((p) => !seenAsk.has(p.from + p.at)); if (!g) return !ROLE && server?.signedIn && !sheet.open ? roleSheet() : undefined;
+  if (sheet.open) return; seenAsk.add(g.from + g.at);
+  if (all.people[g.person] && all.cur !== g.person) { pick(g.person); local(); draw(); }
+  rxOffer(rxClean({ ...JSON.parse(g.json), by: g.name }), g.from);
+}
+async function shareBox() { // Settings: who asks, who sees, and plans waiting for your yes
+  await helpers();
+  const g = (await api("programs")).programs;
+  if ($("a-plans")) $("a-plans").innerHTML = g.map((p) => `<p><b>${esc(p.name)}</b><br>Sent a plan on ${date(p.at)}. It is not used yet.<br><button class="go" data-openplan="${p.from}">Look at it</button></p>`).join("");
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-openplan]"); if (!b) return;
+  try { const g = (await api("programs")).programs.find((p) => p.from === b.dataset.openplan); if (!g) return draw(); if (all.people[g.person] && all.cur !== g.person) { pick(g.person); local(); draw(); } rxOffer(rxClean({ ...JSON.parse(g.json), by: g.name }), g.from); } catch {}
+});
+async function helpers() { try { const h = (await api("helpers")).helpers; if ($("a-list")) $("a-list").innerHTML = h.length ? h.map((x) => !x.ok ? `<p><b>${esc(x.name)}</b><br>Asks to see ${shareAsks(x)}. Nothing is shared yet.<br><button class="go" data-okhelp="${x.id}">Allow</button> <button class="plain" data-unhelp="${x.id}">No</button></p>` : `<p><b>${esc(x.name)}</b><br>${x.role === "clinician" ? `Clinician: sees ${esc(all.people[x.person]?.name || "Me")} only, until ${date(x.until)}` : "Helper: sees everyone"}. ${x.seen ? `Last looked ${date(x.seen)}.` : "Has not looked yet."}<br><button class="plain" data-unhelp="${x.id}">Stop sharing</button></p>`).join("") : "<p>Nobody.</p>"; } catch {} }
 const gone = () => { clearTimeout(later); try { localStorage.removeItem(KEY); } catch {} };
 const signOut = () => { const f = document.createElement("form"); f.method = "post"; f.action = "/auth/google/signout"; document.body.append(f); f.submit(); };
 async function accountTap(id, d) {
@@ -788,10 +875,10 @@ async function accountTap(id, d) {
   try {
     if (id === "a-clin") {
       if (!mem.mode) return say1("Make a plan first. Then there is something to share.");
-      if (!confirm(`Share ${mem.name || "your"} data with your clinician for 90 days? They see the plan, sessions, pain, tests, vital signs, falls, goals and answers. You can stop at any time.`)) return;
-      save(); await push(); const { code } = await api("invite", "POST", { role: "clinician", person: all.cur }); say1(`Give this code only to your clinician: ${code}. It works once, for 2 days. The clinician opens ${new URL("helper.html", location.href).href}, signs in and types it.`); }
-    else if (id === "a-invite") { const { code } = await api("invite", "POST", { role: "helper" }); say1(`Give this code to your helper: ${code}. It works once, for 2 days. The helper opens ${new URL("helper.html", location.href).href} and signs in. They see every person on your account, and cannot change anything.`); }
-    else if (d.unhelp) { await api("helpers/" + d.unhelp, "DELETE"); helpers(); }
+      save(); await push(); const { code } = await api("invite", "POST", { role: "clinician", person: all.cur }); say1(`Give this code only to your clinician: ${code}. It works once, for 2 days. The clinician opens ${new URL("helper.html", location.href).href}, signs in and types it. Then FixIt asks you to allow it.`); }
+    else if (id === "a-invite") { const { code } = await api("invite", "POST", { role: "helper" }); say1(`Give this code to your helper: ${code}. It works once, for 2 days. The helper opens ${new URL("helper.html", location.href).href} and signs in. Then FixIt asks you to allow it. They see every person on your account, and cannot change anything.`); }
+    else if (d.unhelp) { await api("helpers/" + d.unhelp, "DELETE"); if ($("a-list")) helpers(); else sheet.close(); }
+    else if (d.okhelp) { await api("helpers/" + d.okhelp, "POST"); if ($("a-list")) helpers(); else sheet.close(); }
     else if (id === "a-out") { clearTimeout(later); for (const [k, p] of Object.entries(all.people)) if (p.saved > (cloud?.at[k] || 0)) await api("data/" + k, "PUT", { json: JSON.stringify(p), saved: p.saved }); gone(); signOut(); }
     else if (id === "a-erase") { if (!confirm("Delete your copy on the server and remove all helpers? The data on this device stays.")) return; await api("data", "DELETE"); cloud = null; delete all.owner; local(); signOut(); }
     else if (id === "a-switch") { gone(); location.reload(); }
@@ -1025,7 +1112,7 @@ document.addEventListener("click", (ev) => {
   else if (id === "reset-yes") { const keep = { name: mem.name, coach: mem.coach, size: mem.size }; all.people[all.cur] = { ...fresh(), ...keep }; pick(all.cur); try { localStorage.removeItem("fixit-care-1"); } catch {} save(); sheet.close(); location.hash = "today"; draw(true); }
   else if (id === "p-del") { const k = all.cur, t = Date.now(); delete all.people[k]; if (cloud) cloud.box.doc(k).set({ json: '{"gone":1}', saved: t }).catch(() => {}); pick(Object.keys(all.people)[0]); local(); sheet.close(); location.hash = "today"; draw(true); }
   else if (id === "d-save") give(`FixIt-${(mem.name || "me").replace(/[^\p{L}\p{N}]+/gu, "-")}.json`, JSON.stringify({ app: "fixit", people: all.people }), "application/json").then((ok) => { if ($("p-msg")) $("p-msg").textContent = ok ? "Saved. Keep this file in a safe place." : "The file was not saved."; });
-  else if (/^a-(clin|invite|out|erase|switch)$/.test(id) || d.unhelp) accountTap(id, d);
+  else if (/^a-(clin|invite|out|erase|switch)$/.test(id) || d.unhelp || d.okhelp) accountTap(id, d);
   else if (id === "remind") reminder();
   else if (id === "r-save") { const T = [$("r-1").value, $("r-2")?.value].filter((x) => /^\d\d:\d\d$/.test(x || "")); if (!T.length) return $("r-1").focus(); mem.remind = T.join(" and "); save(); give("FixIt-reminder.ics", ics(T), "text/calendar").then((ok) => { if ($("r-msg")) $("r-msg").textContent = ok ? "Done. Open the file “FixIt-reminder”, and touch “Add”." : "The file was not saved. You can also set an alarm on your phone."; draw(); }); }
   else if (d.test) { if (sheet.open && T0) clearInterval(T0.id); test(d.test); } else if (id === "t-go") testRun(); else if (d.tn) { T0.n = Math.max(0, T0.n + +d.tn); $("t-v").textContent = T0.n; }

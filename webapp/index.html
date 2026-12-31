@@ -15,15 +15,17 @@ addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a
 <meta name="theme-color" content="#0a4a57">
 <link rel="icon" href="p/icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
-<link rel="stylesheet" href="app.css?v=25">
+<link rel="stylesheet" href="app.css?v=30">
 </head>
 <body>
 <nav id="nav" aria-label="Main">
   <b>FixIt</b>
+  <a href="#patients" data-p="patients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M17 14c2.500.5 4 2.500 4 6"/></svg><span>Patients</span></a>
   <a href="#today" data-p="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a>
   <a href="#plan" data-p="plan"><svg viewBox="0 0 24 24"><path d="M5 6l1.500 1.500L9 5M5 13l1.500 1.500L9 12M5 20l1.500 1.500L9 19M12 6h8M12 13h8M12 20h8"/></svg><span>My plan</span></a>
   <a href="#exercises" data-p="exercises"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.500" r="2"/><path d="M5 9l7 1 7-1M12 10v5l-3.500 6M12 15l3.500 6"/></svg><span>Exercises</span></a>
   <a href="#progress" data-p="progress"><svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9M15 7h5v5"/></svg><span>Progress</span></a>
+  <a href="#clinician" data-p="clinician"><svg viewBox="0 0 24 24"><path d="M6 4h12v17H6zM9 4V3h6v1M9 10h6M9 14h6"/></svg><span>Plans</span></a>
   <a href="#settings" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900L7 7M17 17l2.100 2.100M19.100 4.900L17 7M7 17l-2.100 2.100"/><circle cx="12" cy="12" r="7"/></svg><span>Settings</span></a>
 </nav>
 <main id="page" tabindex="-1"></main>
