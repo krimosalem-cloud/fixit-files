@@ -6,9 +6,21 @@ import { connect } from "node:net";
 const SESSION = "__Host-fixit-session", APPLE = "__Host-fixit-apple", AGE = 30 * 24 * 3600;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// DKIM: proves to Gmail and others that the mail really comes from this domain. Its own name ("fixit"), so other mail records stay.
+export function dkim(headers, body, keyPem, { domain = "vitaponte.com", selector = "fixit" } = {}) {
+  const head = (h) => { const i = h.indexOf(":"); return h.slice(0, i).trim().toLowerCase() + ":" + h.slice(i + 1).replace(/[ \t]+/g, " ").trim(); };
+  const canon = body.replace(/[ \t]+/g, " ").replace(/ \r\n/g, "\r\n").replace(/(\r\n)*$/, "\r\n");
+  const tag = `DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=${domain}; s=${selector}; h=${headers.map((h) => h.split(":")[0].toLowerCase()).join(":")}; bh=${createHash("sha256").update(canon).digest("base64")}; b=`;
+  const data = headers.map(head).join("\r\n") + "\r\n" + head(tag);
+  return tag + sign("sha256", Buffer.from(data), keyPem).toString("base64");
+}
+const dkimKey = () => { try { return readFileSync(new URL("../dkim.pem", import.meta.url), "utf8"); } catch { return null; } };
+
 // Plain SMTP to the mail program of this same server.
 export function mail(to, subject, text, { from = "no-reply@vitaponte.com", host = "127.0.0.1", port = 25, dry = false } = {}) {
-  const msg = `From: FixIt <${from}>\r\nTo: <${to}>\r\nSubject: ${subject}\r\nDate: ${new Date().toUTCString().replace("GMT", "+0000")}\r\nMessage-ID: <${randomBytes(12).toString("hex")}@vitaponte.com>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nAuto-Submitted: auto-generated\r\n\r\n${text.replace(/\n/g, "\r\n")}\r\n.`;
+  const headers = [`From: FixIt <${from}>`, `To: <${to}>`, `Subject: ${subject}`, `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`, `Message-ID: <${randomBytes(12).toString("hex")}@vitaponte.com>`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8"];
+  const body = text.replace(/\n/g, "\r\n"), key = dkimKey();
+  const msg = `${[...(key ? [dkim(headers, body, key)] : []), ...headers, "Auto-Submitted: auto-generated"].join("\r\n")}\r\n\r\n${body}\r\n.`;
   const steps = [["", 220], ["EHLO vitaponte.com", 250], [`MAIL FROM:<${from}>`, 250], [`RCPT TO:<${to}>`, 250], ...(dry ? [] : [["DATA", 354], [msg, 250]]), ["QUIT", 221]];
   return new Promise((ok, no) => {
     const s = connect(port, host); let buf = "", i = 0;
