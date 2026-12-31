@@ -4,8 +4,10 @@ set -euo pipefail
 APP=$(systemctl show -p WorkingDirectory --value fixit)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 R="$APP/public/recovery"
-set -a; . /etc/fixit/inmotion.env; set +a
-DB=${FIXIT_SYNC_DB:-$(dirname "$FIXIT_DB_PATH")/fixit-sync.sqlite}
+E=/proc/$(systemctl show -p MainPID --value fixit)/environ
+get() { tr '\0' '\n' < "$E" | grep -m1 "^$1=" | cut -d= -f2- || true; }
+DB=$(get FIXIT_SYNC_DB); [ -n "$DB" ] || DB=$(dirname "$(get FIXIT_DB_PATH)")/fixit-sync.sqlite
+case "$DB" in /*) ;; *) DB="$APP/$DB";; esac
 B=/root/roles-before-$(date +%Y%m%d-%H%M%S); mkdir -m 700 "$B"
 cp -a "$APP/inmotion/fixit-sync.mjs" "$R/helper.js" "$R/helper.html" "$B/"
 for f in "$DB" "$DB-wal" "$DB-shm"; do [ -f "$f" ] && cp -a "$f" "$B/"; done
