@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>FixIt</title>
+<script>var wide=matchMedia("(min-width:700px) and (min-height:600px)"),go=function(){if(!wide.matches)location.replace("index.html"+location.search+location.hash)};go();wide.addEventListener("change",go)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a4a57">
 <link rel="icon" href="p/icon.png">
@@ -10,7 +11,7 @@
 <style>
 html,body{margin:0;height:100%;background:#062a32}
 body{display:grid;place-items:center}
-iframe{display:block;border:0;width:430px;height:min(932px,calc(100dvh - 32px));border-radius:36px;background:#fff;box-shadow:0 0 0 10px #000,0 24px 60px #0008}
+iframe{display:block;border:0;width:min(430px,calc(100vw - 32px));height:min(932px,calc(100dvh - 32px));border-radius:36px;background:#fff;box-shadow:0 0 0 10px #000,0 24px 60px #0008}
 </style>
 </head>
 <body>
