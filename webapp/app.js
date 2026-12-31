@@ -109,7 +109,7 @@ const pages = {
     return `<header class="head"><h1>Settings</h1></header><div class="wrap"><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
       ${CAMOK ? `<section class="sec" data-flat><h2>Camera</h2><p class="note">${COACH[mem.coach]} watches you train and counts. The picture stays on this device.</p>${pick2("eyes", mem.cam ? 1 : 0, [[1, "On"], [0, "Off"]])}<h3>Where to put the camera</h3>${camHelp()}</section>` : ""}
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
-      <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}</div></section>
+      <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}${row('data-clin=""', "I am a clinician", "Make a program and send it to your patient")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
   },
   today() {
@@ -561,6 +561,63 @@ document.addEventListener("click", (e) => {
 });
 function sosSave() { const t = $("sos-tel").value.trim(), n = digits($("sos-no").value); if (t && digits(t).length < 7) { $("sos-err").textContent = "This phone number is too short."; $("sos-tel").focus(); return false; } if (n.length < 2) { $("sos-err").textContent = "Write the emergency number."; return false; } mem.sos = { n: $("sos-n").value.trim(), tel: t, no: n, watch: $("sos-w").checked ? 1 : 0 }; save(); return true; }
 sheet.addEventListener("close", () => alarm(false));
+/* The clinician version: make a program, send a link. The program travels inside the link; nothing goes to a server. */
+const RXHOME = "https://fixit.vitaponte.com/recovery/index.html", RXKEY = "fixit-rx";
+let RX = { by: "", care: "", items: [] };
+try { const o = JSON.parse(localStorage.getItem(RXKEY)); if (o?.items) RX = { by: String(o.by || ""), care: String(o.care || ""), items: o.items }; } catch {}
+const rxKeep = () => { try { localStorage.setItem(RXKEY, JSON.stringify(RX)); } catch {} };
+const rxClean = (o) => { // a program that comes from outside: only known fields, only sensible numbers
+  const num = (x, max) => Math.max(0, Math.min(max, Math.round(+x || 0))), txt = (x, n) => String(x ?? "").slice(0, n);
+  const items = (Array.isArray(o?.items) ? o.items : []).slice(0, 30).map((x) => {
+    const e = EX[x?.id]; if (!e) return null;
+    const only = x.only === "right" || x.only === "left" ? x.only : "";
+    return { id: x.id, r: num(x.r, 100), s: Math.max(1, num(x.s, 10)), h: num(x.h, 120), t: num(x.t, 3600), side: e.side ? 1 : 0, only, note: txt(x.note, 160) };
+  }).filter((x) => x && (x.r || x.t));
+  return { by: txt(o?.by, 60).trim(), care: (Array.isArray(o?.care) ? o.care : []).slice(0, 8).map((x) => txt(x, 160).trim()).filter(Boolean), items };
+};
+const rxLink = () => { const o = rxClean({ by: RX.by, care: RX.care.split("\n"), items: RX.items }); return RXHOME + "#rx=" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const rxRead = (s) => rxClean(JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))))));
+pages.clinician = () => `<header class="head"><h1>For clinicians</h1><p>Make a program and send it to your patient. FixIt follows it exactly.</p></header><div class="wrap">
+  <section class="sec" data-flat><label class="field">Your name, as the patient knows you<input data-rxf="by" maxlength="60" value="${esc(RX.by)}"></label><label class="field">Warnings, one per line<textarea data-rxf="care" rows="3" maxlength="900">${esc(RX.care)}</textarea></label></section>
+  <section class="sec" data-flat><h2>The program</h2><div>${RX.items.length ? RX.items.map((it, i) => `<button class="item" data-rx="edit" data-i="${i}"><img loading="lazy" src="${pic(it.id)}" alt=""><span><b>${esc(EX[it.id].n)}</b><small>${amount(line(it))}${it.note ? `<br>${esc(it.note)}` : ""}</small></span><i aria-hidden="true">›</i></button>`).join("") : '<p class="note">No exercise yet.</p>'}</div>
+  <div class="row"><button class="go" data-rx="pick">Add exercises</button></div></section>
+  <section class="sec" data-flat><h2>Send it</h2><p class="note">The link holds only the program. Do not write the patient’s name or health details in it.</p><div class="row"><button class="go" data-rx="send" ${RX.items.length ? "" : "disabled"}>Send to my patient</button><button class="plain" data-rx="new">Clear</button></div><p class="note" id="rx-msg" role="status"></p><label class="field" id="rx-box" hidden>The link<textarea id="rx-url" rows="3" readonly></textarea></label></section></div>`;
+const rxSheet = (html) => open(`<div class="bd" style="padding-top:1.6rem">${shut}${html}</div>`);
+const rxPick = () => rxSheet(`<h2>Add exercises</h2><p class="note">Touch to add or take away.</p>${GROUP.map(([n, g]) => `<h3>${n}</h3><div class="grid">${g.filter((id) => EX[id]).map((id) => `<button data-rx="tog" data-id="${id}" aria-pressed="${RX.items.some((x) => x.id === id)}"><img loading="lazy" src="${pic(id)}" alt="">${EX[id].n}</button>`).join("")}</div>`).join("")}<div class="row"><button class="go" data-rx="done">Done</button></div>`);
+function rxEdit(i) {
+  const it = RX.items[i], e = EX[it.id], f = (k, label, v) => `<label class="field">${label}<input type="number" inputmode="numeric" min="0" id="rx-${k}" value="${v}"></label>`;
+  rxSheet(`<h2>${esc(e.n)}</h2>${f("s", "Sets", it.s)}${it.t && !it.r ? f("t", "Seconds", it.t) : f("r", "Repetitions", it.r) + f("h", "Hold, seconds", it.h)}${e.side ? `<label class="field">Side<select id="rx-only">${[["", "Each side"], ["right", "Right only"], ["left", "Left only"]].map(([v, n]) => `<option value="${v}" ${v === it.only ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}<label class="field">A note for the patient<input id="rx-note" maxlength="160" value="${esc(it.note)}"></label><div class="row"><button class="go" data-rx="save" data-i="${i}">Save</button><button class="plain" data-rx="del" data-i="${i}">Take away</button></div>`);
+}
+async function rxSend() {
+  const url = rxLink(), say1 = (t) => { if ($("rx-msg")) $("rx-msg").textContent = t; };
+  $("rx-box").hidden = false; $("rx-url").value = url;
+  try { if (navigator.share) { await navigator.share({ title: "Your exercise program", text: `Your exercise program${RX.by ? ` from ${RX.by}` : ""}. Open this link:`, url }); return say1("Sent."); } } catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); say1("Link copied. Paste it in a text or an email to your patient."); } catch { say1("Copy the link below, and send it to your patient."); $("rx-url").select(); }
+}
+let rxIn = null; // a program that just arrived
+function rxArrive() {
+  if (!location.hash.startsWith("#rx=")) return;
+  const s = location.hash.slice(4); history.replaceState(null, "", location.pathname + location.search + "#today");
+  try { rxIn = rxRead(s); if (!rxIn.items.length) throw 0; } catch { rxIn = null; draw(true); return rxSheet("<h2>This link does not work</h2><p>Ask your clinician to send it again.</p>"); }
+  draw(true);
+  rxSheet(`<h2>A program ${rxIn.by ? `from ${esc(rxIn.by)}` : "for you"}</h2><p><b>Accept it only if your clinician sent it to you.</b></p><ul>${rxIn.items.map((x) => `<li>${esc(EX[x.id].n)}: ${amount(line(x))}${x.note ? `. ${esc(x.note)}` : ""}</li>`).join("")}</ul>${rxIn.care.length ? `<div class="box red"><h3>Warnings</h3><ul>${rxIn.care.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}<p class="note">It is for ${esc(mem.name || "you")}.${mem.own.length ? " It replaces the clinician program you have now." : ""}</p><div class="row"><button class="go" data-rx="use">Use this program</button><button class="plain" data-rx="no">No</button></div>`);
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-rx]"); if (!b) return; const k = b.dataset.rx, i = +b.dataset.i;
+  if (k === "pick") rxPick();
+  else if (k === "tog") { const id = b.dataset.id, at = RX.items.findIndex((x) => x.id === id); if (at >= 0) RX.items.splice(at, 1); else if (RX.items.length < 30) { const e = EX[id]; RX.items.push({ id, r: e.r || 0, s: e.s || 1, h: e.h || 0, t: e.r ? 0 : e.t || 30, side: e.side ? 1 : 0, only: "", note: "" }); } b.setAttribute("aria-pressed", at < 0); rxKeep(); }
+  else if (k === "done") { sheet.close(); draw(); }
+  else if (k === "edit") rxEdit(i);
+  else if (k === "save") { const it = RX.items[i], v = (n) => ($("rx-" + n) ? $("rx-" + n).value : it[n]); RX.items[i] = rxClean({ items: [{ ...it, r: v("r"), s: v("s"), h: v("h"), t: v("t"), only: v("only"), note: v("note") }] }).items[0] || it; rxKeep(); sheet.close(); draw(); }
+  else if (k === "del") { RX.items.splice(i, 1); rxKeep(); sheet.close(); draw(); }
+  else if (k === "send") rxSend();
+  else if (k === "new") { if (b.dataset.sure) { RX = { by: RX.by, care: "", items: [] }; rxKeep(); draw(); } else { b.dataset.sure = 1; b.textContent = "Touch again to clear"; } }
+  else if (k === "no") { rxIn = null; sheet.close(); }
+  else if (k === "use" && rxIn) { mem.own = rxIn.items; mem.from = { n: rxIn.by, at: Date.now(), care: rxIn.care }; mem.mode = "own"; mem.rest = 0; rxIn = null; save(); sheet.close(); location.hash = "plan"; draw(true); }
+});
+document.addEventListener("input", (e) => { const k = e.target.dataset?.rxf; if (k) { RX[k] = e.target.value; rxKeep(); } });
+addEventListener("hashchange", rxArrive);
+setTimeout(rxArrive, 0);
 
 /* ---- Sheets ---- */
 const CAMOK = !!navigator.mediaDevices?.getUserMedia;
@@ -853,6 +910,7 @@ document.addEventListener("click", (ev) => {
   else if (id === "acct" || id === "keep") { people(); const t = id === "acct" ? "My account" : "Keep it safe"; [...sheet.querySelectorAll("h2")].find((h) => h.textContent === t)?.scrollIntoView({ block: "start" }); }
   else if (d.tsize !== undefined) { mem.size = +d.tsize; size(); save(); draw(); }
   else if (d.eyes !== undefined) { mem.cam = d.eyes === "1"; save(); draw(); }
+  else if (d.clin !== undefined) location.hash = "clinician";
   else if (d.voice !== undefined) { mem.sound = d.voice === "1"; save(); if (!mem.sound) hush(); draw(); }
   else if (d.person) { pick(d.person); local(); sheet.close(); location.hash = "today"; draw(true); }
   else if (id === "p-add") { const k = "p" + Date.now().toString(36); all.people[k] = fresh(); pick(k); save(); sheet.close(); location.hash = "today"; draw(true); ask0("coach"); Q.one = false; }
