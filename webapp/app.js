@@ -108,19 +108,21 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-da
 const testDue = () => brain() || ["balance", "stamina", "hip", "knee"].includes(mem.me?.area) ? !mem.tests.length || Date.now() - mem.tests.at(-1).at > 7 * DAY : false;
 const grid = (list) => `<div class="grid">${list.filter((id) => EX[id]).map((id) => `<button data-move="${id}"><img loading="lazy" src="${pic(id)}" alt="">${EX[id].n}</button>`).join("")}</div>`;
 const GROUP = [["Walking and stepping", ["walk", "cane-walk", "march", "side-step", "step-tap", "tandem-walk", "back-walk"]], ["Stairs", ["step-up", "side-step-up", "step-down", "stairs-up", "stairs-down", "stairs", "stair-heel", "stair-calf", "stair-pushup"]], ["Foot and ankle", ["foot-lift", "ankle-pumps", "heel-raise", "toe-raise", "calf-stretch", "calf-seated"]], ["Knee and thigh", ["quad-set", "heel-slide", "leg-raise", "knee-straighten", "seat-march", "sit-stand", "mini-squat", "heel-to-bottom", "knee-bend-prone"]], ["Hip", ["bridge", "clamshell", "side-leg-lift", "hip-side", "hip-back"]], ["Balance", ["weight-shift", "heel-toe-stand", "one-leg-stand", "trunk-lean"]], ["Back", ["pelvic-tilt", "knee-rolls", "knee-to-chest", "cat", "childs-pose", "press-up", "bird-dog", "spine-turn"]], ["Neck and shoulder", ["chin-tuck", "neck-turn", "neck-side", "blade-squeeze", "pendulum", "wand-lift", "wall-slide", "band-out"]], ["Arm and hand", ["reach", "pointing", "elbow-bend", "wrist-bend", "fist", "key"]], ["Breathing", ["belly-breath"]], ["With weights, if your clinician recommends it", EXTRA.weights.list], ["Machines, if your clinician recommends it", EXTRA.machines.list]];
-const warn = () => (mem.mode === "own" && mem.from?.care?.length ? `<div class="box red"><h3>Your clinician said</h3><ul>${mem.from.care.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
+const warn = () => (mem.from?.care?.length ? `<div class="box red"><h3>Your clinician said</h3><ul>${mem.from.care.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
 const camHelp = () => `<figure class="camhelp"><svg viewBox="0 0 340 180" role="img" aria-label="The phone stands upright on a table at waist height. You stand three big steps away, facing it, with head and feet in the picture."><path d="M8 164H332" class="f"/><path d="M14 98H74M22 98V164M66 98V164" class="f"/><rect x="50" y="60" width="17" height="36" rx="4" class="ph"/><path d="M67 70L258 12M67 70L258 164" class="ray"/><circle cx="270" cy="36" r="15"/><path d="M270 51V108M270 66L248 92M270 66L292 92M270 108L256 164M270 108L284 164"/><path d="M66 176H262M74 171l-8 5 8 5M254 171l8 5-8 5" class="dim"/><text x="164" y="156">3 big steps (2 m, 7 ft)</text><text x="8" y="44">phone upright,</text><text x="8" y="58">waist high</text></svg><figcaption><b>Face the camera.</b> Head and feet in the picture. Light in front of you, not behind. Lean the phone on something steady.</figcaption></figure>`;
+const planPick = () => (mem.story && mem.own.length ? `<section class="sec" data-flat><h2>Which plan?</h2>${pick2("which", mem.mode, [["own", "My clinician’s"], ["starter", "My FixIt plan"]])}</section>` : "");
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-which]"); if (!b || b.dataset.which === mem.mode) return; mem.mode = b.dataset.which; mem.rest = 0; save(); draw(true); });
 const pages = {
   settings() {
     const share = server?.signedIn && ROLE !== "clinician" && !server.other; if (share) setTimeout(() => shareBox().catch(() => {}), 0);
-    return `<header class="head"><h1>Settings</h1></header><div class="wrap">${ROLE === "clinician" ? "" : `<section class="sec" data-flat><h2>Sharing and approval</h2>${share ? '<p class="note">Nobody sees your data unless you allow it here.</p><div id="a-plans"></div><div id="a-list"><p class="note">Loading…</p></div><div class="row"><button class="plain" id="a-clin">Invite my clinician</button><button class="plain" id="a-invite">Invite a helper</button></div><p id="a-msg" class="note" role="status"></p>' : `<p class="note">Sign in to invite a clinician or a helper. Nobody sees your data unless you allow it.</p>${server ? '<div class="row"><button class="plain" id="acct">Sign in</button></div>' : ""}`}</section>`}<section class="sec" data-flat><h2>I use FixIt as</h2>${pick2("role", ROLE || "patient", [["patient", "Patient"], ["clinician", "Clinician"]])}</section><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
+    return `<header class="head"><h1>Settings</h1></header><div class="wrap">${ROLE === "clinician" ? "" : `<section class="sec" data-flat><h2>My circle</h2><p>You can use FixIt on your own. Add a clinician or family only if you want.</p>${share ? '<p class="note">Nobody sees your data unless you allow it here.</p><div id="a-plans"></div><div id="a-list"><p class="note">Loading…</p></div><div class="row"><button class="plain" id="a-clin">Invite a clinician</button><button class="plain" id="a-invite">Invite family</button></div><p id="a-msg" class="note" role="status"></p>' : `<p class="note">Sign in to invite a clinician or family. Nobody sees your data unless you allow it.</p>${server ? '<div class="row"><button class="plain" id="acct">Sign in</button></div>' : ""}`}</section>`}<section class="sec" data-flat><h2>I use FixIt as</h2>${pick2("role", ROLE || "patient", [["patient", "Patient"], ["clinician", "Clinician"]])}</section><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
       ${CAMOK ? `<section class="sec" data-flat><h2>Camera</h2><p class="note">${COACH[mem.coach]} watches you train and counts. The picture stays on this device.</p>${pick2("eyes", mem.cam ? 1 : 0, [[1, "On"], [0, "Off"]])}<h3>Where to put the camera</h3>${camHelp()}</section>` : ""}
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
       <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${server ? row(server.signedIn ? 'data-vc="start"' : 'id="acct"', "Video call", server.signedIn ? "With your clinician or helper, when you need it" : "Sign in first to start a call") : ""}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}${row('data-clin=""', "I am a clinician", "Make a program and send it to your patient")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
   },
   today() {
-    if (!met()) return `${bar()}<section class="hero"><div class="pic"><img src="${pic("bridge")}" alt=""><video data-film="bridge" muted playsinline aria-hidden="true"></video></div><div class="in"><h1>${mem.draft ? `Welcome back${mem.name ? `, ${esc(mem.name)}` : ""}` : "First, I want to know you"}</h1><p>${mem.draft ? "We were still talking. Let us go on where we stopped." : "We talk for about five minutes: what happened, what is hard, what you want to do again. Then I make a program that is only for you, and I stay with you every day."}</p><div class="row"><button class="go" id="start">${mem.draft ? "Go on with our talk" : "Let us talk"}</button><button class="plain" id="own">I have a program from my clinician</button><button class="plain" data-role="clinician">I am a clinician</button></div></div></section>
+    if (!met()) return `${bar()}<section class="hero"><div class="pic"><img src="${pic("bridge")}" alt=""><video data-film="bridge" muted playsinline aria-hidden="true"></video></div><div class="in"><h1>${mem.draft ? `Welcome back${mem.name ? `, ${esc(mem.name)}` : ""}` : "First, I want to know you"}</h1><p>${mem.draft ? "We were still talking. Let us go on where we stopped." : "You can use FixIt on your own; a clinician is not needed. We talk for about five minutes: what happened, what is hard, what you want to do again. Then I make a program that is only for you, and I stay with you every day."}</p><div class="row"><button class="go" id="start">${mem.draft ? "Go on with our talk" : "Let us talk"}</button><button class="plain" id="own">I have a program from my clinician</button><button class="plain" data-role="clinician">I am a clinician</button></div></div></section>
       <div class="wrap"><section class="sec"><h2>Before anything else</h2><p>FixIt helps you to train well, every day. It is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall. When your clinician gives you a program, FixIt follows that program exactly.</p>${EMERGENCY}</section></div>`;
     const L = plan(), done = last() && day(last().at) === today(), w = L.find((l) => EX[l.id]) || L[0], ready = mem.mode === "starter" && mem.step < 3 && greens() >= 5, st = streak(), W = did(today() - 6.5 * DAY);
     if (!L.length) return `${bar()}<div class="wrap"><section class="sec"><h1>Your list is empty</h1><p>Put in the program that your clinician gave you.</p><div class="row"><button class="go" id="paper">Put in my program</button></div></section></div>`;
@@ -140,9 +142,9 @@ const pages = {
   },
   plan() {
     if (!met()) return pages.today();
-    if (mem.mode === "own") return `<header class="head"><h1>Your clinician’s program</h1><p>${mem.from ? `${mem.from.n ? `From ${esc(mem.from.n)}, put` : "Put"} in on ${date(mem.from.at, { day: "numeric", month: "long", year: "numeric" })}. ` : ""}FixIt follows it exactly, and never changes it.</p></header><div class="wrap">${warn()}<section class="sec"><div>${mem.own.map(line).map((l, i) => item(l, i, 1)).join("")}</div><div class="row"><button class="go" id="paper">A new program from my clinician</button><button class="plain" id="add">Add one exercise</button></div></section>${extras()}<section class="sec"><div class="row"><button class="plain" id="start">Use a FixIt program instead</button></div></section></div>`;
+    if (mem.mode === "own") return `<header class="head"><h1>Your clinician’s program</h1><p>${mem.from ? `${mem.from.n ? `From ${esc(mem.from.n)}, put` : "Put"} in on ${date(mem.from.at, { day: "numeric", month: "long", year: "numeric" })}. ` : ""}FixIt follows it exactly, and never changes it.</p></header><div class="wrap">${planPick()}${warn()}<section class="sec"><div>${mem.own.map(line).map((l, i) => item(l, i, 1)).join("")}</div><div class="row"><button class="go" id="paper">A new program from my clinician</button><button class="plain" id="add">Add one exercise</button></div></section>${extras()}<section class="sec"><div class="row"><button class="plain" id="start">Use a FixIt program instead</button></div></section></div>`;
     const A = AREA[mem.me.area], N = NAME(), W = STEPWHY(), w = mem.me.side, T = tailor(mem);
-    return `<header class="head"><h1>${A.n}</h1><p>${w && w !== "both" ? `${cap(w)} side first, while you are fresh. ` : ""}Three steps. Stay in a step as long as you need, often two to four weeks.</p></header><div class="wrap">${A.steps.map((s, k) => `<section class="sec"><h2>${k + 1}. ${N[k]}${k + 1 === mem.step ? " · now" : ""}</h2><p class="note" style="margin:.3rem 0 .6rem">${W[k]}</p>${k + 1 === mem.step ? plan().map((l, i) => `${item(l, i)}<p class="why">${T.why.find((q) => q[0] === l.id) ? `<b>For you:</b> ${T.why.find((q) => q[0] === l.id)[1]}` : l.e.why}</p>`).join("") : `<p>${s.filter((id) => EX[id]).map((id) => EX[id].n).join(", ")}</p><button class="plain" data-step="${k + 1}" style="margin-top:.7rem">${k + 1 < mem.step ? "Go back to this step" : "Go to this step"}</button>`}</section>`).join("")}
+    return `<header class="head"><h1>${A.n}</h1><p>${w && w !== "both" ? `${cap(w)} side first, while you are fresh. ` : ""}Three steps. Stay in a step as long as you need, often two to four weeks.</p></header><div class="wrap">${planPick()}${warn()}${A.steps.map((s, k) => `<section class="sec"><h2>${k + 1}. ${N[k]}${k + 1 === mem.step ? " · now" : ""}</h2><p class="note" style="margin:.3rem 0 .6rem">${W[k]}</p>${k + 1 === mem.step ? plan().map((l, i) => `${item(l, i)}<p class="why">${T.why.find((q) => q[0] === l.id) ? `<b>For you:</b> ${T.why.find((q) => q[0] === l.id)[1]}` : l.e.why}</p>`).join("") : `<p>${s.filter((id) => EX[id]).map((id) => EX[id].n).join(", ")}</p><button class="plain" data-step="${k + 1}" style="margin-top:.7rem">${k + 1 < mem.step ? "Go back to this step" : "Go to this step"}</button>`}</section>`).join("")}
       ${extras()}
       ${T.care.length ? `<section class="sec"><h2>What I watch out for</h2><ul>${[...new Set(T.care)].map((x) => `<li>${x}</li>`).join("")}</ul></section>` : ""}
       <section class="sec"><h2>What I know about you</h2><dl>${understood(mem).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl><div class="row"><button class="plain" id="start">Something has changed</button></div></section>
@@ -744,13 +746,13 @@ function setRole(r) {
   document.body.classList.toggle("clin", r === "clinician");
 }
 const signIn = () => `<div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></div>`;
-const roleSheet = () => rxSheet('<h2>How do you use FixIt?</h2><p class="note">You can change this in Settings.</p><div class="row"><button class="go" data-role="patient">I am a patient</button><button class="plain" data-role="clinician">I am a clinician</button></div>');
+const roleSheet = () => rxSheet('<h2>How do you use FixIt?</h2><p class="note">You can change this in Settings.</p><div class="row"><button class="go" data-role="patient">I train myself</button><button class="plain" data-role="clinician">I am a clinician</button></div>');
 pages.patients = () => {
   if (!server) return '<header class="head"><h1>My patients</h1></header><div class="wrap"><p class="note">This needs the FixIt server and the internet.</p></div>';
   if (!server.signedIn) return `<header class="head"><h1>My patients</h1><p>Sign in to see the patients who allowed you.</p></header><div class="wrap">${signIn()}</div>`;
   setTimeout(clList, 0);
   return `<header class="head"><h1>My patients</h1><p>${esc(server.email)}</p></header><div class="wrap"><section class="sec" data-flat><div id="cl-list"><p class="note">Loading…</p></div></section>
-  <section class="sec" data-flat><h2>Add a patient</h2><p class="note">The patient opens FixIt, Settings, Invite my clinician, and gives you the code. Then the patient must allow you.</p><label class="field">Code<input id="cl-code" autocomplete="off" maxlength="12" autocapitalize="characters"></label><div class="row"><button class="go" data-cl="add">Add</button></div><p class="note" id="cl-msg" role="status">${esc(cl.msg)}</p></section></div>`;
+  <section class="sec" data-flat><h2>Add a patient</h2><p class="note">Ask the patient to open FixIt, Settings, Invite a clinician, and send you the link. Or type a code here. Then the patient must allow you.</p><label class="field">Code<input id="cl-code" autocomplete="off" maxlength="12" autocapitalize="characters"></label><div class="row"><button class="go" data-cl="add">Add</button></div><p class="note" id="cl-msg" role="status">${esc(cl.msg)}</p></section></div>`;
 };
 async function clList() {
   try {
@@ -791,6 +793,52 @@ document.addEventListener("click", async (ev) => {
   } catch { cl.msg = "That did not work. Check the internet and try again."; draw(); }
 });
 setTimeout(() => { setRole(ROLE); draw(); }, 0);
+/* My circle: one link invites a clinician or family. They join, then the patient still has to allow them. */
+let joinUrl = "";
+const JOIN = "fixit-join";
+const joinStored = () => { try { const j = JSON.parse(localStorage.getItem(JOIN)); if (j && Date.now() - j.at < 48 * 3600e3) return j.code; localStorage.removeItem(JOIN); } catch {} return ""; };
+const joinDrop = () => { try { localStorage.removeItem(JOIN); } catch {} };
+async function joinInvite(role) {
+  const say1 = (t) => { if ($("a-msg")) $("a-msg").textContent = t; };
+  try {
+    if (role === "clinician") { save(); await api("data/" + all.cur, "PUT", { json: JSON.stringify(mem), saved: mem.saved }).catch((e) => { if (e.status !== 409) throw e; }); }
+    const { code } = await api("invite", "POST", role === "clinician" ? { role, person: all.cur } : { role });
+    joinUrl = `${location.origin}${location.pathname}#join=${code}`;
+    open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>Invite ${role === "clinician" ? "your clinician" : "a family member"}</h2><p>Send this link to one person you trust. It works once, for 2 days. After they join, FixIt asks you to allow them.</p><div class="row"><button class="go" data-join="send">Send the link</button></div><p class="note" id="join-msg" role="status"></p><p class="note" style="overflow-wrap:anywhere">${esc(joinUrl)}</p></div>`);
+  } catch { say1("That did not work. Check the internet, sign in again, and retry."); }
+}
+async function joinShow() {
+  const code = joinStored(); if (!code) return;
+  let me; try { me = await api("me"); } catch { return; }
+  const top = `<div class="bd" style="padding-top:1.6rem">${shut}<h2>You are invited</h2>`;
+  open(me.signedIn ? `${top}<p>Someone invites you to their FixIt circle. Join only if you know who sent you this link.</p><p class="note">You are signed in as ${esc(me.email)}. They see this name and must allow you.</p><div class="row"><button class="go" data-join="yes">Join</button><button class="plain" data-join="no">No</button></div></div>`
+    : `${top}<p>Someone invites you to their FixIt circle. Sign in first.</p><div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a><button class="plain" data-join="no">No</button></div></div>`);
+}
+async function joinYes() {
+  const code = joinStored(); joinDrop();
+  try {
+    const r = await api("accept", "POST", { code });
+    if (r.role === "clinician") { setRole("clinician"); location.hash = "patients"; draw(true); }
+    open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>Sent</h2><p><b>${esc(r.name)}</b> must now allow you. Nothing is shared until then.</p>${r.role === "clinician" ? "" : '<div class="row"><a class="go" href="helper.html">Open the family page</a></div>'}</div>`);
+  } catch { open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>This invitation does not work</h2><p>It was used, it is too old, or it is your own. Ask for a new link.</p></div>`); }
+}
+function joinArrive() {
+  const m = /^#join=([A-Z0-9]{10})$/.exec(location.hash);
+  if (m) { try { localStorage.setItem(JOIN, JSON.stringify({ code: m[1], at: Date.now() })); } catch {} history.replaceState(null, "", location.pathname + location.search + "#today"); draw(true); }
+  joinShow();
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-join]"); if (!b) return; const k = b.dataset.join;
+  if (k === "yes") joinYes();
+  else if (k === "no") { joinDrop(); sheet.close(); }
+  else if (k === "send") {
+    const say1 = (t) => { if ($("join-msg")) $("join-msg").textContent = t; };
+    try { if (navigator.share) { await navigator.share({ title: "FixIt", text: "Join my FixIt circle:", url: joinUrl }); return say1("Sent."); } } catch (x) { if (x.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(joinUrl); say1("Link copied. Paste it in a text or an email."); } catch { say1("Copy the link below."); }
+  }
+});
+addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) joinArrive(); });
+setTimeout(joinArrive, 0);
 
 /* ---- Sheets ---- */
 const CAMOK = !!navigator.mediaDevices?.getUserMedia;
@@ -878,10 +926,8 @@ const signOut = () => { const f = document.createElement("form"); f.method = "po
 async function accountTap(id, d) {
   const say1 = (t) => { if ($("a-msg")) $("a-msg").textContent = t; };
   try {
-    if (id === "a-clin") {
-      if (!mem.mode) return say1("Make a plan first. Then there is something to share.");
-      save(); await push(); const { code } = await api("invite", "POST", { role: "clinician", person: all.cur }); say1(`Give this code only to your clinician: ${code}. It works once, for 2 days. The clinician opens ${new URL("helper.html", location.href).href}, signs in and types it. Then FixIt asks you to allow it.`); }
-    else if (id === "a-invite") { const { code } = await api("invite", "POST", { role: "helper" }); say1(`Give this code to your helper: ${code}. It works once, for 2 days. The helper opens ${new URL("helper.html", location.href).href} and signs in. Then FixIt asks you to allow it. They see every person on your account, and cannot change anything.`); }
+    if (id === "a-clin") await joinInvite("clinician");
+    else if (id === "a-invite") await joinInvite("helper");
     else if (d.unhelp) { await api("helpers/" + d.unhelp, "DELETE"); if ($("a-list")) helpers(); else sheet.close(); }
     else if (d.okhelp) { await api("helpers/" + d.okhelp, "POST"); if ($("a-list")) helpers(); else sheet.close(); }
     else if (id === "a-out") { clearTimeout(later); for (const [k, p] of Object.entries(all.people)) if (p.saved > (cloud?.at[k] || 0)) await api("data/" + k, "PUT", { json: JSON.stringify(p), saved: p.saved }); gone(); signOut(); }

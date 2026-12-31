@@ -81,7 +81,7 @@ export function createSync(file, key) {
       if (!inv || inv.owner === uid) return reply(404);
       db.prepare("DELETE FROM codes WHERE code=?").run(sha(code));
       db.prepare("INSERT OR REPLACE INTO shares VALUES(?,?,?,?,?,?,0,0)").run(inv.owner, uid, inv.role, inv.person, Date.now(), inv.role === "clinician" ? Date.now() + DAYS * 864e5 : 0);
-      return reply(200, { name: nameOf(inv.owner) });
+      return reply(200, { name: nameOf(inv.owner), role: inv.role });
     }
     if (path === "helpers" && m === "GET") {
       const now = Date.now(), row = (r) => ({ id: r.id, name: nameOf(r.id), role: r.role, person: r.person, until: r.until, seen: r.seen, ok: !!r.ok });
