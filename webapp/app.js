@@ -18,7 +18,7 @@ const api = (path, method = "GET", body) => fetch("/api/fx/" + path, { method, c
 const save = () => { mem.saved = Date.now(); if (server) try { mem.report = report(); } catch {} local(); clearTimeout(later); later = setTimeout(push, 1200); };
 async function push() { if (!cloud) return; for (const [id, p] of Object.entries(all.people)) if (p.saved > (cloud.at[id] || 0)) { cloud.at[id] = p.saved; try { await cloud.box.doc(id).set({ json: JSON.stringify(p), saved: p.saved }); } catch { cloud.at[id] = 0; } } }
 async function own() { // the own server keeps a copy for each signed-in person; this device keeps working without it
-  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (at === "settings") draw(); if (!me.signedIn) return;
+  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (location.hash === "#settings") draw(); if (!me.signedIn) return;
   if (all.owner && all.owner !== me.id) { server.other = true; return; }
   const list = (await api("data")).docs;
   if (!all.owner) for (const d of list) { const here = all.people[d.id]; if (here?.mode && JSON.stringify(here) !== d.json) { const k = "p" + Date.now().toString(36) + d.id.slice(-4); all.people[k] = { ...here, saved: Date.now() }; delete all.people[d.id]; if (all.cur === d.id) { all.cur = k; mem = all.people[k]; } } } // two different people under one number: keep both
