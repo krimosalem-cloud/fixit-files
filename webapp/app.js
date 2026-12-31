@@ -18,7 +18,7 @@ const api = (path, method = "GET", body) => fetch("/api/fx/" + path, { method, c
 const save = () => { mem.saved = Date.now(); if (server) try { mem.report = report(); } catch {} local(); clearTimeout(later); later = setTimeout(push, 1200); };
 async function push() { if (!cloud) return; for (const [id, p] of Object.entries(all.people)) if (p.saved > (cloud.at[id] || 0)) { cloud.at[id] = p.saved; try { await cloud.box.doc(id).set({ json: JSON.stringify(p), saved: p.saved }); } catch { cloud.at[id] = 0; } } }
 async function own() { // the own server keeps a copy for each signed-in person; this device keeps working without it
-  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (!me.signedIn) return;
+  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (at === "settings") draw(); if (!me.signedIn) return;
   if (all.owner && all.owner !== me.id) { server.other = true; return; }
   const list = (await api("data")).docs;
   if (!all.owner) for (const d of list) { const here = all.people[d.id]; if (here?.mode && JSON.stringify(here) !== d.json) { const k = "p" + Date.now().toString(36) + d.id.slice(-4); all.people[k] = { ...here, saved: Date.now() }; delete all.people[d.id]; if (all.cur === d.id) { all.cur = k; mem = all.people[k]; } } } // two different people under one number: keep both
@@ -107,7 +107,7 @@ const pages = {
   settings() {
     return `<header class="head"><h1>Settings</h1></header><div class="wrap"><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
-      <section class="sec" data-flat><div>${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}</div></section>
+      <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
   },
   today() {
