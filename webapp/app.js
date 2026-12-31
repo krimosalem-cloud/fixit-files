@@ -106,6 +106,7 @@ const warn = () => (mem.mode === "own" && mem.from?.care?.length ? `<div class="
 const pages = {
   settings() {
     return `<header class="head"><h1>Settings</h1></header><div class="wrap"><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
+      ${CAMOK ? `<section class="sec" data-flat><h2>Camera</h2><p class="note">${COACH[mem.coach]} watches you train and counts. The picture stays on this device.</p>${pick2("eyes", mem.cam ? 1 : 0, [[1, "On"], [0, "Off"]])}</section>` : ""}
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
       <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
@@ -850,6 +851,7 @@ document.addEventListener("click", (ev) => {
   else if (id === "learnb") location.hash = "learn";
   else if (id === "acct" || id === "keep") { people(); const t = id === "acct" ? "My account" : "Keep it safe"; [...sheet.querySelectorAll("h2")].find((h) => h.textContent === t)?.scrollIntoView({ block: "start" }); }
   else if (d.tsize !== undefined) { mem.size = +d.tsize; size(); save(); draw(); }
+  else if (d.eyes !== undefined) { mem.cam = d.eyes === "1"; save(); draw(); }
   else if (d.voice !== undefined) { mem.sound = d.voice === "1"; save(); if (!mem.sound) hush(); draw(); }
   else if (d.person) { pick(d.person); local(); sheet.close(); location.hash = "today"; draw(true); }
   else if (id === "p-add") { const k = "p" + Date.now().toString(36); all.people[k] = fresh(); pick(k); save(); sheet.close(); location.hash = "today"; draw(true); ask0("coach"); Q.one = false; }
