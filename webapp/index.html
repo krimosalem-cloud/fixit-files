@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>if(window===top&&matchMedia("(min-width:700px) and (min-height:600px)").matches)location.replace("desk.html"+location.search+location.hash);
+/* inside the phone frame, Google sign-in must open in the whole window */
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href*="/auth/"]');if(a)a.target="_top"},true)</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="p/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FixIt">
+<title>FixIt</title>
+<meta name="claude:search" content="FixIt, a recovery companion between the visits to the clinician, on phone and computer. A person chooses a coach, Alex or Ryan, says what hurts or which side is weak, answers safety questions, and gets a program in three steps. Every exercise is on video, explained, counted, and can be watched and corrected through the camera on the device. It remembers each person, follows sessions, tests and goals, changes the next session, reminds, checks blood pressure, pulse and oxygen before each session, reads a clinician's program from a photo or PDF, and makes a report for the doctor.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a4a57">
+<link rel="icon" href="p/icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="app.css?v=15">
+</head>
+<body>
+<nav id="nav" aria-label="Main">
+  <b>FixIt</b>
+  <a href="#today" data-p="today"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Today</span></a>
+  <a href="#plan" data-p="plan"><svg viewBox="0 0 24 24"><path d="M5 6l1.500 1.500L9 5M5 13l1.500 1.500L9 12M5 20l1.500 1.500L9 19M12 6h8M12 13h8M12 20h8"/></svg><span>My plan</span></a>
+  <a href="#exercises" data-p="exercises"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.500" r="2"/><path d="M5 9l7 1 7-1M12 10v5l-3.500 6M12 15l3.500 6"/></svg><span>Exercises</span></a>
+  <a href="#learn" data-p="learn"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.500-5-2-8-1.500V18c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V4.500C17 4 14 4.500 12 6zM12 6v13"/></svg><span>Learn</span></a>
+  <a href="#progress" data-p="progress"><svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9M15 7h5v5"/></svg><span>Progress</span></a>
+</nav>
+<main id="page" tabindex="-1"></main>
+<section id="player" hidden aria-label="Session">
+  <div id="screen"><img id="still" alt=""><video id="film" playsinline muted loop preload="auto"></video>
+    <div id="circle" hidden><i></i><b></b></div><div id="title" hidden></div>
+    <button id="x" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button id="snd" class="round" aria-label="Voice"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg></button>
+    <div id="bars" aria-hidden="true"></div>
+    <div id="eye" hidden><video id="eye-v" muted playsinline></video><canvas id="eye-c"></canvas></div></div>
+  <div id="panel">
+    <p id="kind"></p><h2 id="name" aria-live="polite"></h2><p id="cue"></p><p id="clock" role="timer"></p><i id="meter"></i>
+    <div id="beat" hidden><button id="beat-down" aria-label="Slower rhythm">−</button><span id="beat-n"></span><button id="beat-up" aria-label="Faster rhythm">+</button></div>
+    <div id="keys"><button id="prev" class="round" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM6 5v14"/></svg></button>
+      <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="pa" d="M8 5v14M16 5v14"/><path class="pl" d="M7 4l13 8-13 8z"/></svg></button>
+      <button id="skip" class="round" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></svg></button></div>
+    <div id="low"><button id="hurts">It hurts</button><button id="sos">Help</button></div>
+  </div>
+  <div id="over" hidden></div>
+</section>
+<dialog id="sheet"></dialog>
+<section id="setup" hidden aria-label="Questions"></section>
+<script src="ex.js?v=15"></script>
+<script src="know.js?v=15"></script>
+<script src="vid.js?v=15"></script>
+<script src="talk.js?v=15"></script>
+<script src="coach.js?v=15"></script>
+<script src="say.js?v=15"></script>
+<script src="app.js?v=17"></script>
+</body>
+</html>
