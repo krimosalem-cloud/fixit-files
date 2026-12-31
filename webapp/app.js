@@ -512,7 +512,7 @@ async function bandSync() {
   try {
     for (let i = 0; i < 16 && $("v-msg"); i++) {
       const r = await fetch(`/api/r2w/readings?seen=${seen}`, { cache: "no-store" });
-      if (r.status === 401) return msg("Sign in first, with the account of your band. ", `<a href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in</a>`);
+      if (r.status === 401) return msg("Sign in first, with the account of your band. ", `<a href="/auth/signin?return_to=${encodeURIComponent(location.pathname)}">Sign in</a>`);
       if (r.status === 200) { seen = r.headers.get("x-revision") || ""; const g = newest(await r.json()); if (!$("v-msg")) return;
         if (Object.keys(g).length) { if (g.bp) { $("v-s").value = Math.round(g.bp.n[0]); $("v-d").value = Math.round(g.bp.n[1]); } if (g.p) $("v-p").value = Math.round(g.p.n[0]); if (g.o) $("v-o").value = Math.round(g.o.n[0]); mem.band = true; save(); return msg(`From your band, ${new Date(Math.min(...Object.values(g).map((x) => x.t))).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. ${g.bp ? "Its blood pressure is an estimate. An arm cuff is better: write its numbers here if you have one." : "Blood pressure is missing. Use an arm cuff if you have one."}`); } }
       if (!asked) { asked = true; const q = await fetch("/api/r2w/request", { method: "POST", cache: "no-store" }); if (q.status === 409) return msg(help); if (q.status !== 202) throw 0; }
@@ -767,7 +767,7 @@ function setRole(r) {
   ROLE = r; PT = null; try { localStorage.setItem("fixit-role", r); } catch {}
   document.body.classList.toggle("clin", r === "clinician");
 }
-const signIn = () => `<div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></div>`;
+const signIn = () => `<div class="row"><a class="go" href="/auth/signin?return_to=${encodeURIComponent(location.pathname)}">Sign in</a></div>`;
 const roleSheet = () => rxSheet('<h2>How do you use FixIt?</h2><p class="note">You can change this in Settings.</p><div class="row"><button class="go" data-role="patient">I train myself</button><button class="plain" data-role="clinician">I am a clinician</button></div>');
 pages.patients = () => {
   if (!server) return '<header class="head"><h1>My patients</h1></header><div class="wrap"><p class="note">This needs the FixIt server and the internet.</p></div>';
@@ -835,7 +835,7 @@ async function joinShow() {
   let me; try { me = await api("me"); } catch { return; }
   const top = `<div class="bd" style="padding-top:1.6rem">${shut}<h2>You are invited</h2>`;
   open(me.signedIn ? `${top}<p>Someone invites you to their FixIt circle. Join only if you know who sent you this link.</p><p class="note">You are signed in as ${esc(me.email)}. They see this name and must allow you.</p><div class="row"><button class="go" data-join="yes">Join</button><button class="plain" data-join="no">No</button></div></div>`
-    : `${top}<p>Someone invites you to their FixIt circle. Sign in first.</p><div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a><button class="plain" data-join="no">No</button></div></div>`);
+    : `${top}<p>Someone invites you to their FixIt circle. Sign in first.</p><div class="row"><a class="go" href="/auth/signin?return_to=${encodeURIComponent(location.pathname)}">Sign in</a><button class="plain" data-join="no">No</button></div></div>`);
 }
 async function joinYes() {
   const code = joinStored(); joinDrop();
@@ -913,7 +913,7 @@ function results(v) {
 function search(v = lastFind) { open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>Search</h2><input id="s-in" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search" placeholder="Exercise, muscle, problem…" value="${esc(v)}"><div id="s-out" class="out">${results(v)}</div></div>`); const i = $("s-in"); i.focus(); i.setSelectionRange?.(v.length, v.length); }
 /* The account on the own server, and the helpers who may look */
 function account() {
-  if (!server.signedIn) return `<h2>My account</h2><p>Sign in to keep a copy on the FixIt server. You then find it on your other devices, and you can let a helper look.</p><div class="row"><a class="go" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></div>`;
+  if (!server.signedIn) return `<h2>My account</h2><p>Sign in to keep a copy on the FixIt server. You then find it on your other devices, and you can let a helper look.</p><div class="row"><a class="go" href="/auth/signin?return_to=${encodeURIComponent(location.pathname)}">Sign in</a></div>`;
   if (server.other) return `<h2>My account</h2><p>You are signed in as ${esc(server.email)}, but this device holds the data of another account. Nothing was sent.</p><div class="row"><button class="plain" id="a-switch">Use my account, and remove the other data from this device</button></div><p id="a-msg" class="note" role="status"></p>`;
   return `<h2>My account</h2><p>Signed in as ${esc(server.email)}. A copy is kept on the FixIt server.</p><p class="note">Who may see your data, and your approvals, are in Settings.</p><div class="row"><a class="plain" href="helper.html">I help someone in my family</a></div><p id="a-msg" class="note" role="status"></p><div class="row"><button class="plain" id="a-out">Sign out</button><button class="plain" id="a-erase">Delete the server copy</button></div>`;
 }

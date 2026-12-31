@@ -21,7 +21,7 @@ function report(p) {
 async function load() {
   try {
     const me = await api("me");
-    if (!me.signedIn) return void (out.innerHTML = `<p><a class="b" href="/auth/google/start?return_to=${encodeURIComponent(location.pathname)}">Sign in with Google</a></p>`);
+    if (!me.signedIn) return void (out.innerHTML = `<p><a class="b" href="/auth/signin?return_to=${encodeURIComponent(location.pathname)}">Sign in</a></p>`);
     const { helping } = await api("helpers");
     let html = "";
     for (const h of helping) {
