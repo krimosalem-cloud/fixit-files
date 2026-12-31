@@ -18,7 +18,7 @@ const api = (path, method = "GET", body) => fetch("/api/fx/" + path, { method, c
 const save = () => { mem.saved = Date.now(); if (server) try { mem.report = report(); } catch {} local(); clearTimeout(later); later = setTimeout(push, 1200); };
 async function push() { if (!cloud) return; for (const [id, p] of Object.entries(all.people)) if (p.saved > (cloud.at[id] || 0)) { cloud.at[id] = p.saved; try { await cloud.box.doc(id).set({ json: JSON.stringify(p), saved: p.saved }); } catch { cloud.at[id] = 0; } } }
 async function own() { // the own server keeps a copy for each signed-in person; this device keeps working without it
-  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (location.hash === "#settings") draw(); if (!me.signedIn) return;
+  const me = await api("me"); if (me?.fx !== 1) return; server = me; if (location.hash === "#settings" || location.hash === "#clinician") draw(); if (!me.signedIn) return;
   if (all.owner && all.owner !== me.id) { server.other = true; return; }
   const list = (await api("data")).docs;
   if (!all.owner) for (const d of list) { const here = all.people[d.id]; if (here?.mode && JSON.stringify(here) !== d.json) { const k = "p" + Date.now().toString(36) + d.id.slice(-4); all.people[k] = { ...here, saved: Date.now() }; delete all.people[d.id]; if (all.cur === d.id) { all.cur = k; mem = all.people[k]; } } } // two different people under one number: keep both
@@ -109,7 +109,7 @@ const pages = {
     return `<header class="head"><h1>Settings</h1></header><div class="wrap"><section class="sec" data-flat><h2>Text size</h2>${pick2("tsize", mem.size, [[0, "Normal"], [1, "Large"], [2, "Largest"]])}</section>
       ${CAMOK ? `<section class="sec" data-flat><h2>Camera</h2><p class="note">${COACH[mem.coach]} watches you train and counts. The picture stays on this device.</p>${pick2("eyes", mem.cam ? 1 : 0, [[1, "On"], [0, "Off"]])}<h3>Where to put the camera</h3>${camHelp()}</section>` : ""}
       <section class="sec" data-flat><h2>Voice</h2>${pick2("voice", mem.sound === false ? 0 : 1, [[1, "On"], [0, "Off"]])}</section>
-      <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}${row('data-clin=""', "I am a clinician", "Make a program and send it to your patient")}</div></section>
+      <section class="sec" data-flat><div>${server ? row('id="acct"', "My account", server.signedIn ? `Signed in as ${esc(server.email)}. Invite a clinician or a helper.` : "Sign in, share with a clinician or a helper.") : ""}${row('id="who2"', "Coach and people", `${esc(mem.name || "Me")} trains with ${COACH[mem.coach]}. Add a person, start from zero.`)}${server ? row(server.signedIn ? 'data-vc="start"' : 'id="acct"', "Video call", server.signedIn ? "With your clinician or helper, when you need it" : "Sign in first to start a call") : ""}${row('id="remind"', "Reminder", mem.remind ? `Every day at ${esc(mem.remind)}` : "Not set")}${row('data-sos=""', "If you fall", "Who the Help button calls")}${row('id="keep"', "Save and load", "Keep a copy of your data")}${row('id="learnb"', "Learn", "Understand what happens and why")}${row('data-clin=""', "I am a clinician", "Make a program and send it to your patient")}</div></section>
       <section class="sec" data-flat><h2>About FixIt</h2><p class="note">FixIt is a helper for your recovery, not a clinician: it does not diagnose, and it does not treat. It cannot catch you if you fall.</p>${EMERGENCY}</section></div>`;
   },
   today() {
@@ -577,11 +577,37 @@ const rxClean = (o) => { // a program that comes from outside: only known fields
 };
 const rxLink = () => { const o = rxClean({ by: RX.by, care: RX.care.split("\n"), items: RX.items }); return RXHOME + "#rx=" + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const rxRead = (s) => rxClean(JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))))));
-pages.clinician = () => `<header class="head"><h1>For clinicians</h1><p>Make a program and send it to your patient. FixIt follows it exactly.</p></header><div class="wrap">
-  <section class="sec" data-flat><label class="field">Your name, as the patient knows you<input data-rxf="by" maxlength="60" value="${esc(RX.by)}"></label><label class="field">Warnings, one per line<textarea data-rxf="care" rows="3" maxlength="900">${esc(RX.care)}</textarea></label></section>
-  <section class="sec" data-flat><h2>The program</h2><div>${RX.items.length ? RX.items.map((it, i) => `<button class="item" data-rx="edit" data-i="${i}"><img loading="lazy" src="${pic(it.id)}" alt=""><span><b>${esc(EX[it.id].n)}</b><small>${amount(line(it))}${it.note ? `<br>${esc(it.note)}` : ""}</small></span><i aria-hidden="true">›</i></button>`).join("") : '<p class="note">No exercise yet.</p>'}</div>
-  <div class="row"><button class="go" data-rx="pick">Add exercises</button></div></section>
-  <section class="sec" data-flat><h2>Send it</h2><p class="note">The link holds only the program. Do not write the patient’s name or health details in it.</p><div class="row"><button class="go" data-rx="send" ${RX.items.length ? "" : "disabled"}>Send to my patient</button><button class="plain" data-rx="new">Clear</button></div><p class="note" id="rx-msg" role="status"></p><label class="field" id="rx-box" hidden>The link<textarea id="rx-url" rows="3" readonly></textarea></label></section></div>`;
+// Ready-made plans: starting points only. The clinician reads, changes and decides.
+const RXSTOP = "Stop if you feel chest pain, dizziness, new pain or new weakness.", RXHOLD = "Stand next to a counter or a rail you can hold.";
+const RXPLANS = [
+  ["In bed or chair, gentle", "belly-breath ankle-pumps quad-set heel-slide seat-march", []],
+  ["Leg strength, sitting and lying", "ankle-pumps quad-set heel-slide knee-straighten seat-march bridge", []],
+  ["Foot that drags, and walking", "foot-lift toe-raise heel-raise calf-seated step-tap walk", [RXHOLD]],
+  ["Standing up and balance", "sit-stand weight-shift heel-raise side-step march heel-toe-stand", [RXHOLD, "Have someone near you for balance work."]],
+  ["Hips and walking", "bridge clamshell hip-side hip-back sit-stand walk", [RXHOLD]],
+  ["Stairs", "heel-raise step-tap step-up step-down stairs-up stairs-down", ["Hold the rail. Have someone with you on the stairs."]],
+  ["Strength and balance for older adults", "sit-stand mini-squat heel-raise toe-raise side-step tandem-walk walk", [RXHOLD]],
+  ["Arm and hand", "blade-squeeze elbow-bend wrist-bend fist reach key", []],
+  ["Shoulder", "pendulum wand-lift wall-slide blade-squeeze", []],
+  ["Knee", "quad-set heel-slide leg-raise knee-straighten mini-squat", []],
+  ["Low back", "belly-breath pelvic-tilt knee-rolls knee-to-chest cat bird-dog", []],
+  ["Neck", "chin-tuck neck-turn neck-side blade-squeeze", []],
+];
+const rxItem = (id) => { const e = EX[id]; return { id, r: e.r || 0, s: e.s || 1, h: e.h || 0, t: e.r ? 0 : e.t || 30, side: e.side ? 1 : 0, only: "", note: "" }; };
+let RXMINE = []; try { const o = JSON.parse(localStorage.getItem("fixit-rx-plans")); if (Array.isArray(o)) RXMINE = o; } catch {}
+const rxKeepMine = () => { try { localStorage.setItem("fixit-rx-plans", JSON.stringify(RXMINE)); } catch {} };
+const rxRow = (k, i, name, n) => `<button class="item" data-rx="${k}" data-i="${i}"><span><b>${esc(name)}</b><small>${n} exercises</small></span><i aria-hidden="true">›</i></button>`;
+function rxShow(kind, i) { // look at a ready plan before using it
+  const p = kind === "mine" ? RXMINE[i] : RXPLANS[i]; if (!p) return;
+  const items = kind === "mine" ? rxClean({ items: p.items }).items : p[1].split(" ").filter((id) => EX[id]).map(rxItem);
+  rxSheet(`<h2>${esc(kind === "mine" ? p.name : p[0])}</h2><ul>${items.map((x) => `<li>${esc(EX[x.id].n)}: ${amount(line(x))}</li>`).join("")}</ul>${RX.items.length ? '<p class="note">It replaces the program you are making now.</p>' : ""}<div class="row"><button class="go" data-rx="load" data-kind="${kind}" data-i="${i}">Use and change it</button>${kind === "mine" ? `<button class="plain" data-rx="drop" data-i="${i}">Delete this plan</button>` : ""}</div>`);
+}
+pages.clinician = () => `<header class="head"><h1>For clinicians</h1><p>Pick a ready plan, change it, send it to your patient.</p></header><div class="wrap">
+  ${server ? `<div class="row">${server.signedIn ? '<button class="plain" data-vc="start">Video call with a patient</button>' : '<button class="plain" id="acct">Sign in for video calls</button>'}</div>` : ""}
+  <section class="sec" data-flat><h2>1. Start from a ready plan</h2><p class="note">Starting points only. Check each exercise and dose for your patient.</p>${RXMINE.length ? `<h3>My plans</h3><div>${RXMINE.map((p, i) => rxRow("mine", i, p.name, p.items.length)).join("")}</div><h3>Ready plans</h3>` : ""}<div>${RXPLANS.map((p, i) => rxRow("ready", i, p[0], p[1].split(" ").length)).join("")}</div></section>
+  <section class="sec" data-flat id="rx-prog"><h2>2. Change it</h2><p class="note">${RX.items.length ? "Touch an exercise to change sets, repetitions, side or note, or to take it away." : "No exercise yet. Pick a ready plan, or add your own."}</p><div>${RX.items.map((it, i) => `<button class="item" data-rx="edit" data-i="${i}"><img loading="lazy" src="${pic(it.id)}" alt=""><span><b>${esc(EX[it.id].n)}</b><small>${amount(line(it))}${it.note ? `<br>${esc(it.note)}` : ""}</small></span><i aria-hidden="true">›</i></button>`).join("")}</div>
+  <div class="row"><button class="go" data-rx="pick">Add exercises</button>${RX.items.length ? '<button class="plain" data-rx="keep">Save as my plan</button>' : ""}</div><label class="field">Your name, as the patient knows you<input data-rxf="by" maxlength="60" value="${esc(RX.by)}"></label><label class="field">Warnings, one per line<textarea data-rxf="care" rows="4" maxlength="900">${esc(RX.care)}</textarea></label></section>
+  <section class="sec" data-flat><h2>3. Send it</h2><p class="note">The link holds only the program. Do not write the patient’s name or health details in it.</p><div class="row"><button class="go" data-rx="send" ${RX.items.length ? "" : "disabled"}>Send to my patient</button><button class="plain" data-rx="new">Clear</button></div><p class="note" id="rx-msg" role="status"></p><label class="field" id="rx-box" hidden>The link<textarea id="rx-url" rows="3" readonly></textarea></label></section></div>`;
 const rxSheet = (html) => open(`<div class="bd" style="padding-top:1.6rem">${shut}${html}</div>`);
 const rxPick = () => rxSheet(`<h2>Add exercises</h2><p class="note">Touch to add or take away.</p>${GROUP.map(([n, g]) => `<h3>${n}</h3><div class="grid">${g.filter((id) => EX[id]).map((id) => `<button data-rx="tog" data-id="${id}" aria-pressed="${RX.items.some((x) => x.id === id)}"><img loading="lazy" src="${pic(id)}" alt="">${EX[id].n}</button>`).join("")}</div>`).join("")}<div class="row"><button class="go" data-rx="done">Done</button></div>`);
 function rxEdit(i) {
@@ -605,9 +631,18 @@ function rxArrive() {
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-rx]"); if (!b) return; const k = b.dataset.rx, i = +b.dataset.i;
   if (k === "pick") rxPick();
-  else if (k === "tog") { const id = b.dataset.id, at = RX.items.findIndex((x) => x.id === id); if (at >= 0) RX.items.splice(at, 1); else if (RX.items.length < 30) { const e = EX[id]; RX.items.push({ id, r: e.r || 0, s: e.s || 1, h: e.h || 0, t: e.r ? 0 : e.t || 30, side: e.side ? 1 : 0, only: "", note: "" }); } b.setAttribute("aria-pressed", at < 0); rxKeep(); }
+  else if (k === "tog") { const id = b.dataset.id, at = RX.items.findIndex((x) => x.id === id); if (at >= 0) RX.items.splice(at, 1); else if (RX.items.length < 30) RX.items.push(rxItem(id)); b.setAttribute("aria-pressed", at < 0); rxKeep(); }
   else if (k === "done") { sheet.close(); draw(); }
   else if (k === "edit") rxEdit(i);
+  else if (k === "ready" || k === "mine") rxShow(k, i);
+  else if (k === "load") {
+    const mine = b.dataset.kind === "mine", p = mine ? RXMINE[i] : RXPLANS[i];
+    RX.items = mine ? rxClean({ items: p.items }).items : p[1].split(" ").filter((id) => EX[id]).map(rxItem);
+    RX.care = (mine ? p.care : [...p[2], RXSTOP].join("\n")) || ""; rxKeep(); sheet.close(); draw(); $("rx-prog")?.scrollIntoView();
+  }
+  else if (k === "drop") { RXMINE.splice(i, 1); rxKeepMine(); sheet.close(); draw(); }
+  else if (k === "keep") rxSheet('<h2>Save as my plan</h2><p class="note">Stays on this device. Do not use a patient’s name.</p><label class="field">Name of the plan<input id="rx-pn" maxlength="50"></label><div class="row"><button class="go" data-rx="keepit">Save</button></div>');
+  else if (k === "keepit") { const name = $("rx-pn").value.trim(); if (!name) return $("rx-pn").focus(); RXMINE = [{ name, items: RX.items.map((x) => ({ ...x })), care: RX.care }, ...RXMINE.filter((p) => p.name !== name)].slice(0, 20); rxKeepMine(); sheet.close(); draw(); }
   else if (k === "save") { const it = RX.items[i], v = (n) => ($("rx-" + n) ? $("rx-" + n).value : it[n]); RX.items[i] = rxClean({ items: [{ ...it, r: v("r"), s: v("s"), h: v("h"), t: v("t"), only: v("only"), note: v("note") }] }).items[0] || it; rxKeep(); sheet.close(); draw(); }
   else if (k === "del") { RX.items.splice(i, 1); rxKeep(); sheet.close(); draw(); }
   else if (k === "send") rxSend();
@@ -618,6 +653,77 @@ document.addEventListener("click", (ev) => {
 document.addEventListener("input", (e) => { const k = e.target.dataset?.rxf; if (k) { RX[k] = e.target.value; rxKeep(); } });
 addEventListener("hashchange", rxArrive);
 setTimeout(rxArrive, 0);
+/* Video call: a patient and a clinician or helper, only when needed. One link, two people, nothing recorded. */
+let VC = null;
+const vcApi = async (path, method = "GET", body, token) => { const r = await fetch("/api/fx/" + path, { method, credentials: "same-origin", cache: "no-store", keepalive: method === "DELETE", headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { "x-fx-token": token } : {}) }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw Object.assign(Error("no"), { status: r.status }); return r.status === 204 ? null : r.json(); };
+const vcSay = (t) => { const e = $("vc-say"); if (e) e.textContent = t; };
+function vcScreen(host) {
+  const d = document.createElement("dialog"); d.id = "vc";
+  d.innerHTML = `<video id="vc-far" autoplay playsinline></video><video id="vc-me" autoplay playsinline muted></video><p id="vc-say" role="status"></p><p class="vc-keys">${host ? '<button class="go" data-vc="share">Send the link</button>' : ""}<button class="plain" data-vc="mic">Mute</button><button class="plain" data-vc="cam">Camera off</button><button class="plain end" data-vc="end">End</button></p>`;
+  document.body.append(d); d.addEventListener("cancel", (e) => e.preventDefault()); d.showModal();
+}
+async function vcStart(room) { // no room: I call. A room: I was invited.
+  if (VC) return; const host = !room; let media;
+  try { media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true }); }
+  catch { return open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>No camera or microphone</h2><p>Allow them for this site in the settings of your browser, then try again.</p></div>`); }
+  const c = (VC = { host, media, pc: null, wait: [], mine: true }); hush(); sheet.close(); vcScreen(host); $("vc-me").srcObject = media;
+  try {
+    const o = host ? await vcApi("call", "POST") : await vcApi(`call/${room}/join`, "POST");
+    if (VC !== c) return; c.room = o.room || room; c.token = o.token; c.ice = o.ice;
+    vcSay(host ? "Send the link, then wait here." : "Connecting…"); if (!host) await vcSend({ t: "hello" }); vcPoll(c);
+  } catch (e) { vcStop(); open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>The call did not start</h2><p>${{ 401: "Sign in first, in Settings, My account.", 404: "This call has ended. Ask for a new link.", 409: "Two people are already in this call.", 429: "Too many calls just now. Try again later." }[e.status] || "Check the internet and try again."}</p></div>`); }
+}
+const vcSend = (m) => vcApi(`call/${VC.room}/send`, "POST", m, VC.token);
+function vcPeer(c) {
+  c.pc?.close(); c.wait = c.wait || [];
+  const pc = (c.pc = new RTCPeerConnection({ iceServers: c.ice }));
+  c.media.getTracks().forEach((t) => pc.addTrack(t, c.media));
+  pc.onicecandidate = (e) => { if (e.candidate && VC === c) vcSend({ t: "ice", c: e.candidate }).catch(() => {}); };
+  pc.ontrack = (e) => { $("vc-far").srcObject = e.streams[0]; $("vc-far").play().catch(() => {}); };
+  pc.onconnectionstatechange = () => { if (VC !== c) return; vcSay({ connected: "", connecting: "Connecting…", disconnected: "The line is weak…", failed: "The line was lost. End, and call again." }[pc.connectionState] ?? ""); };
+  return pc;
+}
+async function vcPoll(c) {
+  while (VC === c) {
+    try {
+      for (const m of (await vcApi("call/" + c.room, "GET", null, c.token)).msgs) {
+        if (VC !== c) return;
+        if (m.t === "hello" && c.host) { const pc = vcPeer(c); await pc.setLocalDescription(await pc.createOffer()); await vcSend({ t: "offer", d: pc.localDescription }); }
+        else if (m.t === "offer" && !c.host) { const pc = vcPeer(c); await pc.setRemoteDescription(m.d); await pc.setLocalDescription(await pc.createAnswer()); await vcSend({ t: "answer", d: pc.localDescription }); for (const x of c.wait.splice(0)) await pc.addIceCandidate(x).catch(() => {}); }
+        else if (m.t === "answer" && c.host) { await c.pc.setRemoteDescription(m.d); for (const x of c.wait.splice(0)) await c.pc.addIceCandidate(x).catch(() => {}); }
+        else if (m.t === "ice") { if (c.pc?.remoteDescription) await c.pc.addIceCandidate(m.c).catch(() => {}); else c.wait.push(m.c); }
+        else if (m.t === "bye") { c.pc?.close(); c.pc = null; c.wait = []; $("vc-far").srcObject = null; vcSay("The other person left."); }
+      }
+    } catch (e) { if (e.status === 404 || e.status === 403) return vcSay("The call has ended."); }
+    await new Promise((ok) => setTimeout(ok, 900));
+  }
+}
+function vcStop() {
+  const c = VC; if (!c) return; VC = null;
+  if (c.room && c.token) vcApi("call/" + c.room, "DELETE", null, c.token).catch(() => {});
+  c.pc?.close(); c.media.getTracks().forEach((t) => t.stop()); $("vc")?.remove();
+}
+async function vcShare() {
+  const url = location.origin + location.pathname + "#call=" + VC.room;
+  try { if (navigator.share) { await navigator.share({ title: "FixIt video call", text: "Join my video call:", url }); return vcSay("Sent. Wait here."); } } catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(url); vcSay("Link copied. Paste it in a text or an email."); } catch { vcSay(url); }
+}
+function vcArrive() {
+  const m = /^#call=([A-Za-z0-9_-]{24})$/.exec(location.hash); if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search + "#today"); draw(true);
+  open(`<div class="bd" style="padding-top:1.6rem">${shut}<h2>Video call</h2><p>Join only if you know who sent you this link. Your camera and microphone turn on. Nothing is recorded.</p><div class="row"><button class="go" data-vc="join" data-room="${m[1]}">Join the call</button></div></div>`);
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-vc]"); if (!b) return; const k = b.dataset.vc;
+  if (k === "start") vcStart();
+  else if (k === "join") vcStart(b.dataset.room);
+  else if (k === "end") vcStop();
+  else if (k === "share") vcShare();
+  else if (k === "mic" || k === "cam") { const t = VC?.media.getTracks().find((x) => x.kind === (k === "mic" ? "audio" : "video")); if (!t) return; t.enabled = !t.enabled; b.textContent = k === "mic" ? (t.enabled ? "Mute" : "Unmute") : t.enabled ? "Camera off" : "Camera on"; }
+});
+addEventListener("hashchange", vcArrive);
+addEventListener("pagehide", vcStop);
+setTimeout(vcArrive, 0);
 
 /* ---- Sheets ---- */
 const CAMOK = !!navigator.mediaDevices?.getUserMedia;
